@@ -1,10 +1,41 @@
 import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, globalShortcut, screen } from 'electron';
 import path from 'path';
+import fs from 'fs';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 let isInteractive = false;
+let updateTrayMenu: (() => void) | null = null;
+
+// Config file for persistent settings
+interface OverlayConfig {
+  hotkey: string;
+  windowBounds?: { x: number; y: number; width: number; height: number };
+}
+
+const DEFAULT_HOTKEY = 'Ctrl+Shift+Q';
+
+function getConfigPath(): string {
+  return path.join(app.getPath('userData'), 'overlay-config.json');
+}
+
+function loadConfig(): OverlayConfig {
+  try {
+    const data = fs.readFileSync(getConfigPath(), 'utf-8');
+    return { hotkey: DEFAULT_HOTKEY, ...JSON.parse(data) };
+  } catch {
+    return { hotkey: DEFAULT_HOTKEY };
+  }
+}
+
+function saveConfig(config: OverlayConfig): void {
+  try {
+    fs.writeFileSync(getConfigPath(), JSON.stringify(config, null, 2));
+  } catch { /* ignore */ }
+}
+
+let config = loadConfig();
 
 function createTray() {
   // Create a tiny 16x16 purple square as tray icon
@@ -19,11 +50,11 @@ function createTray() {
   tray = new Tray(trayIcon);
   tray.setToolTip('Twitch Chat Overlay');
 
-  function updateTrayMenu() {
+  function buildTrayMenu() {
     if (!tray) return;
     const contextMenu = Menu.buildFromTemplate([
       {
-        label: isInteractive ? 'Lock Overlay (Click-through)' : 'Unlock Overlay (Interactive)',
+        label: isInteractive ? `Lock Overlay (${config.hotkey})` : `Unlock Overlay (${config.hotkey})`,
         click: () => toggleInteractive(),
       },
       { type: 'separator' },
@@ -51,8 +82,8 @@ function createTray() {
 
   tray.on('double-click', () => toggleInteractive());
 
-  updateTrayMenu();
-  return updateTrayMenu;
+  buildTrayMenu();
+  updateTrayMenu = buildTrayMenu;
 }
 
 function toggleInteractive() {
@@ -68,17 +99,48 @@ function toggleInteractive() {
   }
 
   mainWindow.webContents.send('interactive-changed', isInteractive);
+  updateTrayMenu?.();
+}
+
+function registerHotkey(hotkey: string): boolean {
+  try {
+    globalShortcut.unregisterAll();
+    globalShortcut.register(hotkey, () => {
+      toggleInteractive();
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Debounce for saving window bounds
+let boundsTimer: ReturnType<typeof setTimeout> | null = null;
+
+function saveBoundsDebounced() {
+  if (boundsTimer) clearTimeout(boundsTimer);
+  boundsTimer = setTimeout(() => {
+    if (!mainWindow) return;
+    const bounds = mainWindow.getBounds();
+    config.windowBounds = bounds;
+    saveConfig(config);
+  }, 500);
 }
 
 function createWindow() {
   const primaryDisplay = screen.getPrimaryDisplay();
   const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
 
-  mainWindow = new BrowserWindow({
+  // Use saved bounds or default to right edge
+  const bounds = config.windowBounds || {
     width: 400,
     height: screenHeight,
     x: screenWidth - 400,
     y: 0,
+  };
+
+  mainWindow = new BrowserWindow({
+    ...bounds,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -96,6 +158,10 @@ function createWindow() {
   mainWindow.setIgnoreMouseEvents(true, { forward: true });
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
 
+  // Save window bounds on move/resize
+  mainWindow.on('move', saveBoundsDebounced);
+  mainWindow.on('resize', saveBoundsDebounced);
+
   // Minimize to tray instead of closing
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
@@ -104,20 +170,32 @@ function createWindow() {
     }
   });
 
-  const updateTrayMenu = createTray();
+  createTray();
 
-  // Register global hotkey to toggle interactive mode
-  globalShortcut.register('Ctrl+Shift+O', () => {
-    toggleInteractive();
-    updateTrayMenu();
-  });
+  // Register global hotkey
+  registerHotkey(config.hotkey);
 
   // IPC handlers
   ipcMain.on('set-interactive', (_event, value: boolean) => {
     if (value !== isInteractive) {
       toggleInteractive();
-      updateTrayMenu();
     }
+  });
+
+  ipcMain.handle('get-hotkey', () => config.hotkey);
+
+  ipcMain.on('set-hotkey', (_event, newHotkey: string) => {
+    const success = registerHotkey(newHotkey);
+    if (success) {
+      config.hotkey = newHotkey;
+      saveConfig(config);
+      mainWindow?.webContents.send('hotkey-changed', newHotkey);
+      updateTrayMenu?.();
+    }
+  });
+
+  ipcMain.handle('get-window-bounds', () => {
+    return mainWindow?.getBounds();
   });
 
   if (process.env.VITE_DEV_SERVER_URL) {

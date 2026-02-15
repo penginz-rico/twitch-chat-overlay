@@ -1,19 +1,59 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { ChatMessage } from '../hooks/useTwitchChat';
+import { parseAllEmotes, EmoteSegment } from '../services/emotes';
+import { getBadges, getUserRole } from '../services/badges';
+import { ChatEvent } from './ChatEvent';
 
 interface Props {
   messages: ChatMessage[];
   showChannelBadge: boolean;
   filterChannel: string | null;
+  showTimestamps: boolean;
+  highlightKeywords: string[];
 }
 
-export function ChatMessages({ messages, showChannelBadge, filterChannel }: Props) {
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const match = hex.replace('#', '').match(/^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+  if (!match) return null;
+  return { r: parseInt(match[1], 16), g: parseInt(match[2], 16), b: parseInt(match[3], 16) };
+}
+
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function MessageContent({ segments }: { segments: EmoteSegment[] }) {
+  return (
+    <span className="chat-text">
+      {segments.map((seg, i) =>
+        seg.type === 'emote' ? (
+          <img
+            key={i}
+            className="chat-emote"
+            src={seg.url}
+            alt={seg.text}
+            title={seg.text}
+          />
+        ) : (
+          <span key={i}>{seg.text}</span>
+        )
+      )}
+    </span>
+  );
+}
+
+export function ChatMessages({ messages, showChannelBadge, filterChannel, showTimestamps, highlightKeywords }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
 
   const filtered = filterChannel
     ? messages.filter((m) => m.channel === filterChannel)
     : messages;
+
+  const keywordsLower = useMemo(
+    () => highlightKeywords.map((k) => k.toLowerCase()).filter(Boolean),
+    [highlightKeywords.join(',')]
+  );
 
   useEffect(() => {
     if (autoScroll && containerRef.current) {
@@ -28,19 +68,59 @@ export function ChatMessages({ messages, showChannelBadge, filterChannel }: Prop
     setAutoScroll(atBottom);
   }
 
+  function hasKeywordMatch(text: string): boolean {
+    if (keywordsLower.length === 0) return false;
+    const lower = text.toLowerCase();
+    return keywordsLower.some((kw) => lower.includes(kw));
+  }
+
   return (
     <div className="chat-messages" ref={containerRef} onScroll={handleScroll}>
-      {filtered.map((msg) => (
-        <div key={msg.id} className="chat-msg">
-          {showChannelBadge && (
-            <span className="channel-badge">{msg.channel}</span>
-          )}
-          <span className="chat-username" style={{ color: msg.color }}>
-            {msg.username}
-          </span>
-          <span className="chat-text">{msg.message}</span>
-        </div>
-      ))}
+      {filtered.map((msg) => {
+        // Event messages (raids, subs, etc.)
+        if (msg.type !== 'message') {
+          return <ChatEvent key={msg.id} message={msg} />;
+        }
+
+        const role = getUserRole(msg.badges);
+        const badges = getBadges(msg.badges);
+        const segments = parseAllEmotes(msg.message, msg.emotes, msg.channel);
+        const isHighlighted = hasKeywordMatch(msg.message);
+        const rgb = hexToRgb(msg.color);
+        const userBg = rgb
+          ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08)`
+          : undefined;
+
+        const classes = [
+          'chat-msg',
+          role ? `chat-msg-${role}` : '',
+          isHighlighted ? 'chat-msg-highlight' : '',
+        ].filter(Boolean).join(' ');
+
+        return (
+          <div key={msg.id} className={classes} style={userBg ? { background: userBg } : undefined}>
+            {showTimestamps && (
+              <span className="chat-time">{formatTime(msg.timestamp)}</span>
+            )}
+            {showChannelBadge && (
+              <span className="channel-badge">{msg.channel}</span>
+            )}
+            {badges.map((badge) => (
+              <img
+                key={badge.name}
+                className="chat-badge"
+                src={badge.url}
+                alt={badge.name}
+                title={badge.name}
+              />
+            ))}
+            <span className="chat-username" style={{ color: msg.color }}>
+              {msg.username}
+            </span>
+            <MessageContent segments={segments} />
+          </div>
+        );
+      })}
       {!autoScroll && (
         <button
           className="scroll-btn"

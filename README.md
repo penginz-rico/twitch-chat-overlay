@@ -9,7 +9,7 @@ A transparent, always-on-top overlay that displays Twitch chat over your games. 
 - **Global hotkey** (`Ctrl+Shift+O`) — toggles interactive mode to add/remove channels, scroll chat, and adjust settings
 - **Multi-channel** — monitor multiple channels at once with filter tabs and channel badges
 - **No login required** — connects anonymously to Twitch IRC (read-only)
-- **Customizable** — adjustable overlay opacity and font size
+- **Customizable** — adjustable background opacity (0–100%), font size, and more
 - **System tray** — runs in the background with tray controls
 - **Auto-scrolling** — chat scrolls automatically, pauses when you scroll up
 
@@ -35,7 +35,7 @@ npm run dev
 ### Interactive Mode Controls
 - **Channel tabs** — click to filter chat to a single channel, or "All" to see everything
 - **x button** — remove a channel
-- **Settings gear** — adjust overlay opacity and font size
+- **Settings gear** — adjust background opacity, font size, auto-hide timeout, highlight keywords, and hotkey
 - **Lock icon** — return to click-through mode
 
 ### System Tray
@@ -56,6 +56,17 @@ To create a desktop shortcut after building:
 ```powershell
 powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 ```
+
+## Settings
+
+| Setting | Range | Description |
+|---|---|---|
+| Opacity | 0–100% | Controls background transparency of the chat area, message bubbles, events, and stats bar. Text and emotes remain fully visible. |
+| Font Size | 10–24px | Chat message text size |
+| Timestamps | On/Off | Show message timestamps |
+| Auto-hide | 0–300s | Fade out the overlay after no messages for this long (0 = disabled) |
+| Highlights | Comma-separated | Keywords to highlight in chat (golden border + background) |
+| Hotkey | Key combo | Global shortcut to toggle interactive mode (default: `Ctrl+Shift+O`) |
 
 ## Tech Stack
 
