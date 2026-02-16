@@ -10,6 +10,7 @@ interface ElectronAPI {
   getConfig: () => Promise<{ oauthToken: string; clientId: string; discordInvite: string }>;
   setConfig: (updates: Record<string, string>) => void;
   onConfigChanged: (callback: (updates: Record<string, string>) => void) => void;
+  startOAuth: (clientId: string) => Promise<string>;
 }
 
 interface Window {

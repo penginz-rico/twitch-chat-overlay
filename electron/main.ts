@@ -223,6 +223,76 @@ function createWindow() {
     mainWindow?.webContents.send('config-changed', updates);
   });
 
+  // Twitch OAuth flow
+  ipcMain.handle('start-oauth', async (_event, clientId: string) => {
+    const scopes = ['chat:read', 'chat:edit', 'user:manage:whispers'];
+    const redirectUri = 'http://localhost/oauth/callback';
+    const authUrl =
+      `https://id.twitch.tv/oauth2/authorize` +
+      `?client_id=${encodeURIComponent(clientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=token` +
+      `&scope=${encodeURIComponent(scopes.join(' '))}`;
+
+    return new Promise<string>((resolve, reject) => {
+      const authWindow = new BrowserWindow({
+        width: 600,
+        height: 700,
+        parent: mainWindow || undefined,
+        modal: true,
+        show: true,
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      });
+
+      authWindow.setMenuBarVisibility(false);
+
+      // Capture the redirect with the token in the URL fragment
+      authWindow.webContents.on('will-redirect', (_e, url) => {
+        if (url.startsWith(redirectUri)) {
+          const hash = url.split('#')[1] || '';
+          const params = new URLSearchParams(hash);
+          const accessToken = params.get('access_token');
+          if (accessToken) {
+            config.oauthToken = accessToken;
+            saveConfig(config);
+            mainWindow?.webContents.send('config-changed', { oauthToken: accessToken });
+            resolve(accessToken);
+          } else {
+            reject(new Error('No access token in redirect'));
+          }
+          authWindow.close();
+        }
+      });
+
+      // Also handle navigation (some flows use navigation instead of redirect)
+      authWindow.webContents.on('will-navigate', (_e, url) => {
+        if (url.startsWith(redirectUri)) {
+          const hash = url.split('#')[1] || '';
+          const params = new URLSearchParams(hash);
+          const accessToken = params.get('access_token');
+          if (accessToken) {
+            config.oauthToken = accessToken;
+            saveConfig(config);
+            mainWindow?.webContents.send('config-changed', { oauthToken: accessToken });
+            resolve(accessToken);
+          } else {
+            reject(new Error('No access token in redirect'));
+          }
+          authWindow.close();
+        }
+      });
+
+      authWindow.on('closed', () => {
+        reject(new Error('Auth window closed'));
+      });
+
+      authWindow.loadURL(authUrl);
+    });
+  });
+
   if (process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {

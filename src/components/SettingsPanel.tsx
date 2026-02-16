@@ -38,6 +38,7 @@ export function SettingsPanel({
   const [capturingHotkey, setCapturingHotkey] = useState(false);
   const [showCredentials, setShowCredentials] = useState(false);
   const [showAutoReply, setShowAutoReply] = useState(false);
+  const [oauthStatus, setOauthStatus] = useState<'idle' | 'authorizing' | 'success' | 'error'>('idle');
 
   // Auto-reply add form state
   const [newRuleChannel, setNewRuleChannel] = useState('');
@@ -45,9 +46,29 @@ export function SettingsPanel({
   const [newRuleReply, setNewRuleReply] = useState('');
 
   // Local credential inputs
-  const [localOauth, setLocalOauth] = useState(oauthToken);
   const [localClientId, setLocalClientId] = useState(clientId);
   const [localDiscord, setLocalDiscord] = useState(discordInvite);
+
+  function handleStartOAuth() {
+    if (!localClientId) {
+      setOauthStatus('error');
+      return;
+    }
+    setOauthStatus('authorizing');
+    window.electronAPI?.startOAuth(localClientId)
+      .then((token) => {
+        onOauthTokenChange(token);
+        setOauthStatus('success');
+      })
+      .catch(() => {
+        setOauthStatus('error');
+      });
+  }
+
+  function handleRevokeOAuth() {
+    onOauthTokenChange('');
+    setOauthStatus('idle');
+  }
 
   function handleKeywordsBlur() {
     const keywords = keywordsInput
@@ -203,17 +224,6 @@ export function SettingsPanel({
         {showCredentials && (
           <>
             <div className="setting-row setting-row-wide">
-              <label>OAuth</label>
-              <input
-                type="password"
-                className="setting-text-input"
-                placeholder="oauth:abc123..."
-                value={localOauth}
-                onChange={(e) => setLocalOauth(e.target.value)}
-                onBlur={() => onOauthTokenChange(localOauth)}
-              />
-            </div>
-            <div className="setting-row setting-row-wide">
               <label>Client ID</label>
               <input
                 type="text"
@@ -223,6 +233,30 @@ export function SettingsPanel({
                 onChange={(e) => setLocalClientId(e.target.value)}
                 onBlur={() => onClientIdChange(localClientId)}
               />
+            </div>
+            <div className="setting-row setting-row-wide">
+              <label>Twitch</label>
+              {oauthToken ? (
+                <div style={{ display: 'flex', gap: '4px', flex: 1, alignItems: 'center' }}>
+                  <span style={{ color: '#00e676', fontSize: '11px', flex: 1 }}>Authorized</span>
+                  <button className="auto-reply-add-btn" style={{ background: '#444' }} onClick={handleRevokeOAuth}>
+                    Revoke
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="auto-reply-add-btn"
+                  onClick={handleStartOAuth}
+                  disabled={!localClientId || oauthStatus === 'authorizing'}
+                  style={{ flex: 1 }}
+                >
+                  {oauthStatus === 'authorizing'
+                    ? 'Authorizing...'
+                    : oauthStatus === 'error'
+                    ? 'Retry — Enter Client ID first'
+                    : 'Authorize with Twitch'}
+                </button>
+              )}
             </div>
             <div className="setting-row setting-row-wide">
               <label>Discord</label>
@@ -236,8 +270,8 @@ export function SettingsPanel({
               />
             </div>
             <div className="setting-note">
-              OAuth token requires chat:edit scope for auto-reply and whispers:edit for whispers.
-              Twitch restricts whispers to verified bots — whisper may not work for regular accounts.
+              Enter your Client ID from dev.twitch.tv, then click Authorize to log in via Twitch.
+              Grants chat read/write and whisper permissions.
             </div>
           </>
         )}
@@ -258,7 +292,7 @@ export function SettingsPanel({
           <>
             {!oauthToken && (
               <div className="setting-note">
-                OAuth token required for auto-reply. Set it in the Credentials section above.
+                Authorize with Twitch in the Credentials section above to enable auto-reply.
               </div>
             )}
             <div className="auto-reply-rules">

@@ -20,4 +20,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onConfigChanged: (callback: (updates: Record<string, string>) => void) => {
     ipcRenderer.on('config-changed', (_event, updates) => callback(updates));
   },
+  startOAuth: (clientId: string): Promise<string> => ipcRenderer.invoke('start-oauth', clientId),
 });

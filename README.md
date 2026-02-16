@@ -52,20 +52,26 @@ Right-click the purple tray icon for:
 
 ## Setting Up Twitch API Access
 
-Some features (auto-reply, live alerts, whispers) require Twitch API credentials:
+Some features (auto-reply, live alerts, whispers) require Twitch API credentials. The app has a built-in OAuth flow — no third-party sites needed.
 
-### OAuth Token
-1. Go to [Twitch Token Generator](https://twitchtokengenerator.com/) or use the [Twitch CLI](https://dev.twitch.tv/docs/cli/)
-2. Generate a token with these scopes:
-   - `chat:read` — read chat messages
-   - `chat:edit` — send chat messages (required for auto-reply)
-   - `whispers:edit` — send whispers (required for Discord invite whisper)
-3. Copy the token (starts with `oauth:`) and paste it in Settings > Credentials > OAuth
-
-### Client ID
+### Step 1: Create a Twitch Application
 1. Go to the [Twitch Developer Console](https://dev.twitch.tv/console/apps)
-2. Register a new application (or use an existing one)
-3. Copy the Client ID and paste it in Settings > Credentials > Client ID
+2. Click **Register Your Application**
+   - **Name**: anything (e.g. "Chat Overlay")
+   - **OAuth Redirect URL**: `http://localhost/oauth/callback`
+   - **Category**: Chat Bot
+3. Click **Create**, then click **Manage** on your new app
+4. Copy the **Client ID**
+
+### Step 2: Authorize in the Overlay
+1. Open the overlay settings (gear icon)
+2. Expand the **Credentials** section
+3. Paste your **Client ID** into the Client ID field
+4. Click **Authorize with Twitch** — a Twitch login window will open
+5. Log in with your Twitch account and approve the permissions
+6. The window closes automatically and you'll see "Authorized"
+
+The app requests these scopes: `chat:read`, `chat:edit`, `user:manage:whispers`
 
 ### Discord Invite Link
 1. Create an invite link for your Discord server
@@ -111,8 +117,8 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 | History | 5–120min | How far back to retain chat messages for scrollback (default: 60min) |
 | Highlights | Comma-separated | Keywords to highlight in chat (golden border + background) |
 | Lock Key | Key combo | Global shortcut to toggle click-through mode (default: `Ctrl+Shift+Q`) |
-| OAuth Token | String | Twitch OAuth token for authenticated features |
-| Client ID | String | Twitch application Client ID for API access |
+| Client ID | String | Twitch application Client ID (from dev.twitch.tv) |
+| Authorize | Button | Logs in via Twitch to grant chat and whisper permissions |
 | Discord Invite | URL | Discord invite link for the whisper invite feature |
 | Auto-Reply | Per-channel rules | Keyword-triggered auto-replies with `{username}` placeholder |
 
