@@ -301,10 +301,13 @@ body {
   padding: 8px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   scrollbar-width: thin;
   scrollbar-color: rgba(145, 71, 255, 0.3) transparent;
   background: rgba(0, 0, 0, var(--overlay-opacity, 0.7));
+}
+
+.chat-messages-spacer {
+  flex: 1;
 }
 
 .chat-messages::-webkit-scrollbar {

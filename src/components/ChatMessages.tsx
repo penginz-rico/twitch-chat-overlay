@@ -99,6 +99,7 @@ export function ChatMessages({
 
   return (
     <div className="chat-messages" ref={containerRef} onScroll={handleScroll}>
+      <div className="chat-messages-spacer" />
       {filtered.map((msg) => {
         // Event messages (raids, subs, live, etc.)
         if (msg.type !== 'message') {
