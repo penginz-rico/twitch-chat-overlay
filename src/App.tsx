@@ -50,6 +50,9 @@ export default function App() {
   const [discordChannelId, setDiscordChannelId] = useState('');
   const [discordInviteMode, setDiscordInviteMode] = useState<'static' | 'bot'>('static');
 
+  // Confirm dialog for Discord invites
+  const [confirmInvite, setConfirmInvite] = useState<{ username: string; channel: string } | null>(null);
+
   // Toast notification
   const [toast, setToast] = useState<string | null>(null);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -182,7 +185,11 @@ export default function App() {
     window.electronAPI?.setConfig({ discordInviteMode: mode });
   }
 
-  async function handleUsernameClick(username: string, _channel: string) {
+  function handleUsernameClick(username: string, channel: string) {
+    setConfirmInvite({ username, channel });
+  }
+
+  async function sendDiscordInvite(username: string, _channel: string) {
     // Resolve the invite link (static or bot-generated)
     let invite: string | null = null;
 
@@ -370,6 +377,32 @@ export default function App() {
       {!isInteractive && channels.length === 0 && (
         <div className="empty-hint">
           Press {hotkey} to add channels
+        </div>
+      )}
+
+      {confirmInvite && (
+        <div className="confirm-overlay">
+          <div className="confirm-dialog">
+            <p>Are you sure you want to send <strong>{confirmInvite.username}</strong> a Discord invite?</p>
+            <div className="confirm-actions">
+              <button
+                className="confirm-btn confirm-yes"
+                onClick={() => {
+                  const { username, channel } = confirmInvite;
+                  setConfirmInvite(null);
+                  sendDiscordInvite(username, channel);
+                }}
+              >
+                Yes
+              </button>
+              <button
+                className="confirm-btn confirm-no"
+                onClick={() => setConfirmInvite(null)}
+              >
+                No
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

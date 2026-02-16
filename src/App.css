@@ -561,6 +561,65 @@ body {
   text-decoration: underline;
 }
 
+/* Confirm dialog */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+
+.confirm-dialog {
+  background: rgba(22, 22, 43, 0.98);
+  border: 1px solid #9147ff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  max-width: 300px;
+  text-align: center;
+  color: #e0e0e0;
+  font-size: 13px;
+}
+
+.confirm-dialog p {
+  margin: 0 0 14px;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.confirm-btn {
+  padding: 6px 20px;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.confirm-yes {
+  background: #9147ff;
+  color: white;
+}
+
+.confirm-yes:hover {
+  background: #7c3aed;
+}
+
+.confirm-no {
+  background: #444;
+  color: #e0e0e0;
+}
+
+.confirm-no:hover {
+  background: #555;
+}
+
 /* Toast notification */
 .toast-notification {
   position: fixed;
