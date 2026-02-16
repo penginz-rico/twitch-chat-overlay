@@ -15,6 +15,9 @@ interface OverlayConfig {
   oauthToken?: string;
   clientId?: string;
   discordInvite?: string;
+  discordBotToken?: string;
+  discordChannelId?: string;
+  discordInviteMode?: 'static' | 'bot';
 }
 
 const DEFAULT_HOTKEY = 'Ctrl+Shift+Q';
@@ -213,12 +216,18 @@ function createWindow() {
     oauthToken: config.oauthToken || '',
     clientId: config.clientId || '',
     discordInvite: config.discordInvite || '',
+    discordBotToken: config.discordBotToken || '',
+    discordChannelId: config.discordChannelId || '',
+    discordInviteMode: config.discordInviteMode || 'static',
   }));
 
   ipcMain.on('set-config', (_event, updates: Partial<OverlayConfig>) => {
     if (updates.oauthToken !== undefined) config.oauthToken = updates.oauthToken;
     if (updates.clientId !== undefined) config.clientId = updates.clientId;
     if (updates.discordInvite !== undefined) config.discordInvite = updates.discordInvite;
+    if (updates.discordBotToken !== undefined) config.discordBotToken = updates.discordBotToken;
+    if (updates.discordChannelId !== undefined) config.discordChannelId = updates.discordChannelId;
+    if (updates.discordInviteMode !== undefined) config.discordInviteMode = updates.discordInviteMode;
     saveConfig(config);
     mainWindow?.webContents.send('config-changed', updates);
   });

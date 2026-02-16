@@ -73,9 +73,24 @@ Some features (auto-reply, live alerts, whispers) require Twitch API credentials
 
 The app requests these scopes: `chat:read`, `chat:edit`, `user:manage:whispers`
 
-### Discord Invite Link
+### Discord Invite
+
+You can choose between two modes in Settings > Credentials > Discord Mode:
+
+#### Static Link
 1. Create an invite link for your Discord server
-2. Paste it in Settings > Credentials > Discord
+2. Select **Static Link** mode
+3. Paste the invite URL
+
+#### Bot (Single-Use Invites)
+Generates a unique one-time-use invite for each user, expiring after 30 minutes.
+
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications)
+2. Click **New Application**, give it a name, then go to **Bot** and click **Reset Token** to copy the bot token
+3. Under **OAuth2 > URL Generator**, select the `bot` scope and the **Create Instant Invite** permission
+4. Use the generated URL to add the bot to your server
+5. In your Discord server, right-click the text channel you want invites to point to and click **Copy Channel ID** (enable Developer Mode in Discord settings if you don't see this)
+6. In the overlay settings, select **Bot (Single-Use)** mode, paste the bot token and channel ID
 
 ## Auto-Reply
 
@@ -119,7 +134,10 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 | Lock Key | Key combo | Global shortcut to toggle click-through mode (default: `Ctrl+Shift+Q`) |
 | Client ID | String | Twitch application Client ID (from dev.twitch.tv) |
 | Authorize | Button | Logs in via Twitch to grant chat and whisper permissions |
-| Discord Invite | URL | Discord invite link for the whisper invite feature |
+| Discord Mode | Static / Bot | Choose between a static invite link or bot-generated single-use invites |
+| Invite Link | URL | Discord invite link (static mode) |
+| Bot Token | String | Discord bot token (bot mode) |
+| Channel ID | String | Discord channel ID for invite generation (bot mode) |
 | Auto-Reply | Per-channel rules | Keyword-triggered auto-replies with `{username}` placeholder |
 
 ## Tech Stack

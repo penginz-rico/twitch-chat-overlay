@@ -7,6 +7,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { ChatStats } from './components/ChatStats';
 import { AutoReplyRule } from './services/autoReply';
 import { getUserId, getOwnUserId, sendWhisper } from './services/twitchApi';
+import { createSingleUseInvite } from './services/discordApi';
 
 const CHANNELS_KEY = 'twitch-overlay-channels';
 const OPACITY_KEY = 'twitch-overlay-opacity';
@@ -45,6 +46,9 @@ export default function App() {
   const [oauthToken, setOauthToken] = useState('');
   const [clientId, setClientId] = useState('');
   const [discordInvite, setDiscordInvite] = useState('');
+  const [discordBotToken, setDiscordBotToken] = useState('');
+  const [discordChannelId, setDiscordChannelId] = useState('');
+  const [discordInviteMode, setDiscordInviteMode] = useState<'static' | 'bot'>('static');
 
   // Toast notification
   const [toast, setToast] = useState<string | null>(null);
@@ -124,6 +128,9 @@ export default function App() {
       setOauthToken(cfg.oauthToken);
       setClientId(cfg.clientId);
       setDiscordInvite(cfg.discordInvite);
+      setDiscordBotToken(cfg.discordBotToken);
+      setDiscordChannelId(cfg.discordChannelId);
+      setDiscordInviteMode(cfg.discordInviteMode || 'static');
     });
   }, []);
 
@@ -160,9 +167,36 @@ export default function App() {
     window.electronAPI?.setConfig({ discordInvite: invite });
   }
 
+  function handleDiscordBotTokenChange(token: string) {
+    setDiscordBotToken(token);
+    window.electronAPI?.setConfig({ discordBotToken: token });
+  }
+
+  function handleDiscordChannelIdChange(channelId: string) {
+    setDiscordChannelId(channelId);
+    window.electronAPI?.setConfig({ discordChannelId: channelId });
+  }
+
+  function handleDiscordInviteModeChange(mode: 'static' | 'bot') {
+    setDiscordInviteMode(mode);
+    window.electronAPI?.setConfig({ discordInviteMode: mode });
+  }
+
   async function handleUsernameClick(username: string, _channel: string) {
-    if (!discordInvite) {
-      showToast('Set a Discord invite link in Settings > Credentials first');
+    // Resolve the invite link (static or bot-generated)
+    let invite: string | null = null;
+
+    if (discordInviteMode === 'bot' && discordBotToken && discordChannelId) {
+      showToast('Generating single-use invite...');
+      invite = await createSingleUseInvite(discordBotToken, discordChannelId);
+      if (!invite) {
+        showToast('Failed to generate Discord invite — check bot token and channel ID');
+        return;
+      }
+    } else if (discordInviteMode === 'static' && discordInvite) {
+      invite = discordInvite;
+    } else {
+      showToast('Configure a Discord invite in Settings > Credentials first');
       return;
     }
 
@@ -177,24 +211,24 @@ export default function App() {
         ]);
 
         if (fromId && toId) {
-          const success = await sendWhisper(fromId, toId, discordInvite, clientId, oauthToken);
+          const success = await sendWhisper(fromId, toId, invite, clientId, oauthToken);
           if (success) {
             showToast(`Whispered Discord invite to ${username}`);
           } else {
-            await navigator.clipboard.writeText(discordInvite);
+            await navigator.clipboard.writeText(invite);
             showToast(`Whisper failed — invite copied to clipboard`);
           }
         } else {
-          await navigator.clipboard.writeText(discordInvite);
+          await navigator.clipboard.writeText(invite);
           showToast(`Could not resolve user — invite copied to clipboard`);
         }
       } catch {
-        await navigator.clipboard.writeText(discordInvite);
+        await navigator.clipboard.writeText(invite);
         showToast(`Whisper failed — invite copied to clipboard`);
       }
     } else {
       // No auth, just copy to clipboard
-      await navigator.clipboard.writeText(discordInvite);
+      await navigator.clipboard.writeText(invite);
       showToast(`Discord invite copied to clipboard`);
     }
   }
@@ -247,6 +281,9 @@ export default function App() {
           oauthToken={oauthToken}
           clientId={clientId}
           discordInvite={discordInvite}
+          discordBotToken={discordBotToken}
+          discordChannelId={discordChannelId}
+          discordInviteMode={discordInviteMode}
           autoReplyRules={autoReplyRules}
           channels={channels}
           onOpacityChange={setOpacity}
@@ -259,6 +296,9 @@ export default function App() {
           onOauthTokenChange={handleOauthTokenChange}
           onClientIdChange={handleClientIdChange}
           onDiscordInviteChange={handleDiscordInviteChange}
+          onDiscordBotTokenChange={handleDiscordBotTokenChange}
+          onDiscordChannelIdChange={handleDiscordChannelIdChange}
+          onDiscordInviteModeChange={handleDiscordInviteModeChange}
           onAutoReplyRulesChange={setAutoReplyRules}
         />
       )}

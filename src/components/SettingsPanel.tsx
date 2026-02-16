@@ -12,6 +12,9 @@ interface Props {
   oauthToken: string;
   clientId: string;
   discordInvite: string;
+  discordBotToken: string;
+  discordChannelId: string;
+  discordInviteMode: 'static' | 'bot';
   autoReplyRules: AutoReplyRule[];
   channels: string[];
   onOpacityChange: (value: number) => void;
@@ -24,15 +27,22 @@ interface Props {
   onOauthTokenChange: (token: string) => void;
   onClientIdChange: (clientId: string) => void;
   onDiscordInviteChange: (invite: string) => void;
+  onDiscordBotTokenChange: (token: string) => void;
+  onDiscordChannelIdChange: (channelId: string) => void;
+  onDiscordInviteModeChange: (mode: 'static' | 'bot') => void;
   onAutoReplyRulesChange: (rules: AutoReplyRule[]) => void;
 }
 
 export function SettingsPanel({
   opacity, fontSize, showTimestamps, idleTimeout, highlightKeywords, hotkey,
-  retentionMinutes, oauthToken, clientId, discordInvite, autoReplyRules, channels,
+  retentionMinutes, oauthToken, clientId, discordInvite,
+  discordBotToken, discordChannelId, discordInviteMode,
+  autoReplyRules, channels,
   onOpacityChange, onFontSizeChange, onTimestampsChange, onIdleTimeoutChange,
   onHighlightKeywordsChange, onHotkeyChange, onRetentionChange,
-  onOauthTokenChange, onClientIdChange, onDiscordInviteChange, onAutoReplyRulesChange,
+  onOauthTokenChange, onClientIdChange, onDiscordInviteChange,
+  onDiscordBotTokenChange, onDiscordChannelIdChange, onDiscordInviteModeChange,
+  onAutoReplyRulesChange,
 }: Props) {
   const [keywordsInput, setKeywordsInput] = useState(highlightKeywords.join(', '));
   const [capturingHotkey, setCapturingHotkey] = useState(false);
@@ -48,6 +58,8 @@ export function SettingsPanel({
   // Local credential inputs
   const [localClientId, setLocalClientId] = useState(clientId);
   const [localDiscord, setLocalDiscord] = useState(discordInvite);
+  const [localBotToken, setLocalBotToken] = useState(discordBotToken);
+  const [localChannelId, setLocalChannelId] = useState(discordChannelId);
 
   function handleStartOAuth() {
     if (!localClientId) {
@@ -259,16 +271,58 @@ export function SettingsPanel({
               )}
             </div>
             <div className="setting-row setting-row-wide">
-              <label>Discord</label>
-              <input
-                type="text"
+              <label>Discord Mode</label>
+              <select
                 className="setting-text-input"
-                placeholder="https://discord.gg/..."
-                value={localDiscord}
-                onChange={(e) => setLocalDiscord(e.target.value)}
-                onBlur={() => onDiscordInviteChange(localDiscord)}
-              />
+                value={discordInviteMode}
+                onChange={(e) => onDiscordInviteModeChange(e.target.value as 'static' | 'bot')}
+              >
+                <option value="static">Static Link</option>
+                <option value="bot">Bot (Single-Use)</option>
+              </select>
             </div>
+            {discordInviteMode === 'static' ? (
+              <div className="setting-row setting-row-wide">
+                <label>Invite Link</label>
+                <input
+                  type="text"
+                  className="setting-text-input"
+                  placeholder="https://discord.gg/..."
+                  value={localDiscord}
+                  onChange={(e) => setLocalDiscord(e.target.value)}
+                  onBlur={() => onDiscordInviteChange(localDiscord)}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="setting-row setting-row-wide">
+                  <label>Bot Token</label>
+                  <input
+                    type="password"
+                    className="setting-text-input"
+                    placeholder="Discord bot token"
+                    value={localBotToken}
+                    onChange={(e) => setLocalBotToken(e.target.value)}
+                    onBlur={() => onDiscordBotTokenChange(localBotToken)}
+                  />
+                </div>
+                <div className="setting-row setting-row-wide">
+                  <label>Channel ID</label>
+                  <input
+                    type="text"
+                    className="setting-text-input"
+                    placeholder="Discord channel ID for invites"
+                    value={localChannelId}
+                    onChange={(e) => setLocalChannelId(e.target.value)}
+                    onBlur={() => onDiscordChannelIdChange(localChannelId)}
+                  />
+                </div>
+                <div className="setting-note">
+                  Create a Discord bot at discord.com/developers, add it to your server with Create Invite permission,
+                  then paste the bot token and the channel ID where invites should point.
+                </div>
+              </>
+            )}
             <div className="setting-note">
               Enter your Client ID from dev.twitch.tv, then click Authorize to log in via Twitch.
               Grants chat read/write and whisper permissions.
