@@ -545,6 +545,13 @@ body {
   color: #ff5252;
 }
 
+/* Discord event */
+.chat-event-discord {
+  background: rgba(88, 101, 242, calc(var(--overlay-opacity, 0.7) * 0.5));
+  border: 1px solid rgba(88, 101, 242, 0.4);
+  color: #7289da;
+}
+
 /* Clickable usernames */
 .chat-username-clickable {
   cursor: pointer;

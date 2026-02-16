@@ -213,23 +213,63 @@ export default function App() {
         if (fromId && toId) {
           const success = await sendWhisper(fromId, toId, invite, clientId, oauthToken);
           if (success) {
-            showToast(`Whispered Discord invite to ${username}`);
+            pushMessage({
+              id: nextId(),
+              type: 'discord',
+              channel: _channel,
+              username: username,
+              color: '#7289da',
+              message: `@${username} sent ${invite}`,
+              timestamp: new Date(),
+            });
           } else {
             await navigator.clipboard.writeText(invite);
-            showToast(`Whisper failed — invite copied to clipboard`);
+            pushMessage({
+              id: nextId(),
+              type: 'discord',
+              channel: _channel,
+              username: username,
+              color: '#7289da',
+              message: `${invite} copied to clipboard`,
+              timestamp: new Date(),
+            });
           }
         } else {
           await navigator.clipboard.writeText(invite);
-          showToast(`Could not resolve user — invite copied to clipboard`);
+          pushMessage({
+            id: nextId(),
+            type: 'discord',
+            channel: _channel,
+            username: username,
+            color: '#7289da',
+            message: `${invite} copied to clipboard`,
+            timestamp: new Date(),
+          });
         }
       } catch {
         await navigator.clipboard.writeText(invite);
-        showToast(`Whisper failed — invite copied to clipboard`);
+        pushMessage({
+          id: nextId(),
+          type: 'discord',
+          channel: _channel,
+          username: username,
+          color: '#7289da',
+          message: `${invite} copied to clipboard`,
+          timestamp: new Date(),
+        });
       }
     } else {
       // No auth, just copy to clipboard
       await navigator.clipboard.writeText(invite);
-      showToast(`Discord invite copied to clipboard`);
+      pushMessage({
+        id: nextId(),
+        type: 'discord',
+        channel: _channel,
+        username: username,
+        color: '#7289da',
+        message: `${invite} copied to clipboard`,
+        timestamp: new Date(),
+      });
     }
   }
 

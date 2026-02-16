@@ -11,7 +11,7 @@ import {
   expandReply,
 } from '../services/autoReply';
 
-export type MessageType = 'message' | 'raid' | 'sub' | 'subgift' | 'submysterygift' | 'live';
+export type MessageType = 'message' | 'raid' | 'sub' | 'subgift' | 'submysterygift' | 'live' | 'discord';
 
 export interface ChatMessage {
   id: string;
