@@ -1,8 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import tmi from 'tmi.js';
 import { fetchGlobalEmotes, fetchChannelEmotes } from '../services/emotes';
+import {
+  AutoReplyRule,
+  AntiSpamConfig,
+  DEFAULT_ANTI_SPAM,
+  findMatchingRule,
+  shouldReply,
+  recordReply,
+  expandReply,
+} from '../services/autoReply';
 
-export type MessageType = 'message' | 'raid' | 'sub' | 'subgift' | 'submysterygift';
+export type MessageType = 'message' | 'raid' | 'sub' | 'subgift' | 'submysterygift' | 'live';
 
 export interface ChatMessage {
   id: string;
@@ -20,28 +29,67 @@ export interface ChatMessage {
   giftCount?: number;
 }
 
-const MAX_MESSAGES = 200;
+const MAX_MESSAGES = 5000;
 let messageIdCounter = 0;
 
-function nextId(): string {
+export function nextId(): string {
   return String(++messageIdCounter);
 }
 
-export function useTwitchChat(channels: string[]) {
+export function useTwitchChat(
+  channels: string[],
+  retentionMinutes: number = 60,
+  oauthToken?: string,
+  autoReplyRules?: AutoReplyRule[]
+) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [connected, setConnected] = useState(false);
   const clientRef = useRef<tmi.Client | null>(null);
+  const botUsernameRef = useRef<string>('');
 
   const clearMessages = useCallback(() => {
     setMessages([]);
   }, []);
 
-  const pushMessage = useCallback((msg: ChatMessage) => {
-    setMessages((prev) => {
-      const next = [...prev, msg];
-      return next.length > MAX_MESSAGES ? next.slice(-MAX_MESSAGES) : next;
-    });
+  const pushMessage = useCallback(
+    (msg: ChatMessage) => {
+      setMessages((prev) => {
+        const cutoff =
+          retentionMinutes > 0
+            ? Date.now() - retentionMinutes * 60 * 1000
+            : 0;
+        let next: ChatMessage[];
+        if (cutoff > 0) {
+          const pruned = prev.filter((m) => m.timestamp.getTime() > cutoff);
+          next = [...pruned, msg];
+        } else {
+          next = [...prev, msg];
+        }
+        return next.length > MAX_MESSAGES ? next.slice(-MAX_MESSAGES) : next;
+      });
+    },
+    [retentionMinutes]
+  );
+
+  const sendMessage = useCallback((channel: string, message: string) => {
+    return clientRef.current?.say(channel, message);
   }, []);
+
+  const whisper = useCallback((username: string, message: string) => {
+    return clientRef.current?.whisper(username, message);
+  }, []);
+
+  // Periodic cleanup of old messages
+  useEffect(() => {
+    if (retentionMinutes <= 0) return;
+    const interval = setInterval(() => {
+      setMessages((prev) => {
+        const cutoff = Date.now() - retentionMinutes * 60 * 1000;
+        return prev.filter((m) => m.timestamp.getTime() > cutoff);
+      });
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [retentionMinutes]);
 
   useEffect(() => {
     if (channels.length === 0) {
@@ -56,14 +104,26 @@ export function useTwitchChat(channels: string[]) {
     // Fetch global third-party emotes on first connect
     fetchGlobalEmotes();
 
-    const client = new tmi.Client({
+    const clientOptions: tmi.Options = {
       connection: {
         secure: true,
         reconnect: true,
       },
       channels: channels.map((c) => c.toLowerCase()),
-    });
+    };
 
+    // Authenticated connection if OAuth token provided
+    if (oauthToken) {
+      const token = oauthToken.startsWith('oauth:')
+        ? oauthToken
+        : `oauth:${oauthToken}`;
+      clientOptions.identity = {
+        username: '',
+        password: token,
+      };
+    }
+
+    const client = new tmi.Client(clientOptions);
     clientRef.current = client;
 
     // Chat messages
@@ -75,17 +135,42 @@ export function useTwitchChat(channels: string[]) {
         fetchChannelEmotes(tags['room-id']);
       }
 
+      const username = tags['display-name'] || tags.username || 'anonymous';
+
       pushMessage({
         id: nextId(),
         type: 'message',
         channel,
-        username: tags['display-name'] || tags.username || 'anonymous',
+        username,
         color: tags.color || '#9147ff',
         message,
         timestamp: new Date(),
         emotes: tags.emotes as Record<string, string[]> | undefined,
         badges: tags.badges as Record<string, string> | undefined,
       });
+
+      // Auto-reply check
+      if (
+        oauthToken &&
+        autoReplyRules &&
+        autoReplyRules.length > 0 &&
+        botUsernameRef.current
+      ) {
+        const rule = findMatchingRule(autoReplyRules, channel, message);
+        if (
+          rule &&
+          shouldReply(
+            channel,
+            username,
+            botUsernameRef.current,
+            DEFAULT_ANTI_SPAM
+          )
+        ) {
+          const reply = expandReply(rule.reply, username);
+          client.say(channel, reply).catch(console.error);
+          recordReply(channel, username);
+        }
+      }
     });
 
     // Raid events
@@ -103,50 +188,66 @@ export function useTwitchChat(channels: string[]) {
     });
 
     // Subscription events
-    client.on('subscription', (_channel, username, _method, message, userstate) => {
-      pushMessage({
-        id: nextId(),
-        type: 'sub',
-        channel: _channel.replace('#', ''),
-        username,
-        color: '#ffd740',
-        message: message || `${username} subscribed!`,
-        timestamp: new Date(),
-        badges: userstate.badges as Record<string, string> | undefined,
-      });
-    });
+    client.on(
+      'subscription',
+      (_channel, username, _method, message, userstate) => {
+        pushMessage({
+          id: nextId(),
+          type: 'sub',
+          channel: _channel.replace('#', ''),
+          username,
+          color: '#ffd740',
+          message: message || `${username} subscribed!`,
+          timestamp: new Date(),
+          badges: userstate.badges as Record<string, string> | undefined,
+        });
+      }
+    );
 
     // Gift sub events
-    client.on('subgift', (_channel, username, _streakMonths, recipient, _methods, userstate) => {
-      pushMessage({
-        id: nextId(),
-        type: 'subgift',
-        channel: _channel.replace('#', ''),
-        username,
-        color: '#f48fb1',
-        message: `${username} gifted a sub to ${recipient}!`,
-        timestamp: new Date(),
-        recipient,
-        badges: userstate.badges as Record<string, string> | undefined,
-      });
-    });
+    client.on(
+      'subgift',
+      (_channel, username, _streakMonths, recipient, _methods, userstate) => {
+        pushMessage({
+          id: nextId(),
+          type: 'subgift',
+          channel: _channel.replace('#', ''),
+          username,
+          color: '#f48fb1',
+          message: `${username} gifted a sub to ${recipient}!`,
+          timestamp: new Date(),
+          recipient,
+          badges: userstate.badges as Record<string, string> | undefined,
+        });
+      }
+    );
 
     // Mystery gift sub events
-    client.on('submysterygift', (_channel, username, numbOfSubs, _methods, userstate) => {
-      pushMessage({
-        id: nextId(),
-        type: 'submysterygift',
-        channel: _channel.replace('#', ''),
-        username,
-        color: '#f48fb1',
-        message: `${username} gifted ${numbOfSubs} subs to the community!`,
-        timestamp: new Date(),
-        giftCount: Number(numbOfSubs),
-        badges: userstate.badges as Record<string, string> | undefined,
-      });
-    });
+    client.on(
+      'submysterygift',
+      (_channel, username, numbOfSubs, _methods, userstate) => {
+        pushMessage({
+          id: nextId(),
+          type: 'submysterygift',
+          channel: _channel.replace('#', ''),
+          username,
+          color: '#f48fb1',
+          message: `${username} gifted ${numbOfSubs} subs to the community!`,
+          timestamp: new Date(),
+          giftCount: Number(numbOfSubs),
+          badges: userstate.badges as Record<string, string> | undefined,
+        });
+      }
+    );
 
-    client.on('connected', () => setConnected(true));
+    client.on('connected', () => {
+      setConnected(true);
+      // Resolve bot username from the connection
+      const username = client.getUsername();
+      if (username) {
+        botUsernameRef.current = username;
+      }
+    });
     client.on('disconnected', () => setConnected(false));
 
     client.connect().catch(console.error);
@@ -156,7 +257,7 @@ export function useTwitchChat(channels: string[]) {
       clientRef.current = null;
       setConnected(false);
     };
-  }, [channels.join(','), pushMessage]);
+  }, [channels.join(','), pushMessage, oauthToken, autoReplyRules]);
 
-  return { messages, connected, clearMessages };
+  return { messages, connected, clearMessages, pushMessage, sendMessage, whisper };
 }

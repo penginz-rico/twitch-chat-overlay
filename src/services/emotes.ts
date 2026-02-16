@@ -1,5 +1,5 @@
 export interface EmoteSegment {
-  type: 'text' | 'emote';
+  type: 'text' | 'emote' | 'link';
   text: string;
   url?: string;
 }
@@ -173,6 +173,29 @@ export function parseAllEmotes(
     }
     if (textBuffer) {
       result.push({ type: 'text', text: textBuffer });
+    }
+  }
+  return parseLinks(result);
+}
+
+// Detect URLs in text segments and convert to link segments
+const URL_REGEX = /(https?:\/\/[^\s<>'"]+)/g;
+
+function parseLinks(segments: EmoteSegment[]): EmoteSegment[] {
+  const result: EmoteSegment[] = [];
+  for (const seg of segments) {
+    if (seg.type !== 'text') {
+      result.push(seg);
+      continue;
+    }
+    const parts = seg.text.split(URL_REGEX);
+    for (const part of parts) {
+      if (!part) continue;
+      if (/^https?:\/\//.test(part)) {
+        result.push({ type: 'link', text: part, url: part });
+      } else {
+        result.push({ type: 'text', text: part });
+      }
     }
   }
   return result;

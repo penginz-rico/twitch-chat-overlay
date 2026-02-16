@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AutoReplyRule } from '../services/autoReply';
 
 interface Props {
   opacity: number;
@@ -7,21 +8,46 @@ interface Props {
   idleTimeout: number;
   highlightKeywords: string[];
   hotkey: string;
+  retentionMinutes: number;
+  oauthToken: string;
+  clientId: string;
+  discordInvite: string;
+  autoReplyRules: AutoReplyRule[];
+  channels: string[];
   onOpacityChange: (value: number) => void;
   onFontSizeChange: (value: number) => void;
   onTimestampsChange: (value: boolean) => void;
   onIdleTimeoutChange: (value: number) => void;
   onHighlightKeywordsChange: (keywords: string[]) => void;
   onHotkeyChange: (hotkey: string) => void;
+  onRetentionChange: (value: number) => void;
+  onOauthTokenChange: (token: string) => void;
+  onClientIdChange: (clientId: string) => void;
+  onDiscordInviteChange: (invite: string) => void;
+  onAutoReplyRulesChange: (rules: AutoReplyRule[]) => void;
 }
 
 export function SettingsPanel({
   opacity, fontSize, showTimestamps, idleTimeout, highlightKeywords, hotkey,
+  retentionMinutes, oauthToken, clientId, discordInvite, autoReplyRules, channels,
   onOpacityChange, onFontSizeChange, onTimestampsChange, onIdleTimeoutChange,
-  onHighlightKeywordsChange, onHotkeyChange,
+  onHighlightKeywordsChange, onHotkeyChange, onRetentionChange,
+  onOauthTokenChange, onClientIdChange, onDiscordInviteChange, onAutoReplyRulesChange,
 }: Props) {
   const [keywordsInput, setKeywordsInput] = useState(highlightKeywords.join(', '));
   const [capturingHotkey, setCapturingHotkey] = useState(false);
+  const [showCredentials, setShowCredentials] = useState(false);
+  const [showAutoReply, setShowAutoReply] = useState(false);
+
+  // Auto-reply add form state
+  const [newRuleChannel, setNewRuleChannel] = useState('');
+  const [newRuleKeyword, setNewRuleKeyword] = useState('');
+  const [newRuleReply, setNewRuleReply] = useState('');
+
+  // Local credential inputs
+  const [localOauth, setLocalOauth] = useState(oauthToken);
+  const [localClientId, setLocalClientId] = useState(clientId);
+  const [localDiscord, setLocalDiscord] = useState(discordInvite);
 
   function handleKeywordsBlur() {
     const keywords = keywordsInput
@@ -41,7 +67,6 @@ export function SettingsPanel({
     if (e.shiftKey) parts.push('Shift');
 
     const key = e.key;
-    // Ignore standalone modifier keys
     if (['Control', 'Alt', 'Shift', 'Meta'].includes(key)) return;
 
     parts.push(key.length === 1 ? key.toUpperCase() : key);
@@ -49,6 +74,30 @@ export function SettingsPanel({
 
     onHotkeyChange(combo);
     setCapturingHotkey(false);
+  }
+
+  function handleAddRule() {
+    if (!newRuleChannel || !newRuleKeyword || !newRuleReply) return;
+    const rule: AutoReplyRule = {
+      channel: newRuleChannel,
+      keyword: newRuleKeyword,
+      reply: newRuleReply,
+      enabled: true,
+    };
+    onAutoReplyRulesChange([...autoReplyRules, rule]);
+    setNewRuleKeyword('');
+    setNewRuleReply('');
+  }
+
+  function handleRemoveRule(index: number) {
+    onAutoReplyRulesChange(autoReplyRules.filter((_, i) => i !== index));
+  }
+
+  function handleToggleRule(index: number) {
+    const updated = autoReplyRules.map((r, i) =>
+      i === index ? { ...r, enabled: !r.enabled } : r
+    );
+    onAutoReplyRulesChange(updated);
   }
 
   return (
@@ -95,6 +144,18 @@ export function SettingsPanel({
         />
         <span>{idleTimeout === 0 ? 'Off' : `${idleTimeout}s`}</span>
       </div>
+      <div className="setting-row">
+        <label>History</label>
+        <input
+          type="range"
+          min="5"
+          max="120"
+          step="5"
+          value={retentionMinutes}
+          onChange={(e) => onRetentionChange(Number(e.target.value))}
+        />
+        <span>{retentionMinutes}m</span>
+      </div>
       <div className="setting-row setting-row-wide">
         <label>Highlights</label>
         <input
@@ -107,7 +168,7 @@ export function SettingsPanel({
         />
       </div>
       <div className="setting-row">
-        <label>Hotkey</label>
+        <label>Lock Key</label>
         {capturingHotkey ? (
           <input
             type="text"
@@ -125,6 +186,138 @@ export function SettingsPanel({
           >
             {hotkey}
           </button>
+        )}
+      </div>
+
+      {/* Credentials Section */}
+      <div className="settings-section">
+        <div
+          className="settings-section-header"
+          onClick={() => setShowCredentials(!showCredentials)}
+        >
+          <span className={`settings-section-toggle ${showCredentials ? 'open' : ''}`}>
+            &#9654;
+          </span>
+          Credentials
+        </div>
+        {showCredentials && (
+          <>
+            <div className="setting-row setting-row-wide">
+              <label>OAuth</label>
+              <input
+                type="password"
+                className="setting-text-input"
+                placeholder="oauth:abc123..."
+                value={localOauth}
+                onChange={(e) => setLocalOauth(e.target.value)}
+                onBlur={() => onOauthTokenChange(localOauth)}
+              />
+            </div>
+            <div className="setting-row setting-row-wide">
+              <label>Client ID</label>
+              <input
+                type="text"
+                className="setting-text-input"
+                placeholder="Your Twitch Client ID"
+                value={localClientId}
+                onChange={(e) => setLocalClientId(e.target.value)}
+                onBlur={() => onClientIdChange(localClientId)}
+              />
+            </div>
+            <div className="setting-row setting-row-wide">
+              <label>Discord</label>
+              <input
+                type="text"
+                className="setting-text-input"
+                placeholder="https://discord.gg/..."
+                value={localDiscord}
+                onChange={(e) => setLocalDiscord(e.target.value)}
+                onBlur={() => onDiscordInviteChange(localDiscord)}
+              />
+            </div>
+            <div className="setting-note">
+              OAuth token requires chat:edit scope for auto-reply and whispers:edit for whispers.
+              Twitch restricts whispers to verified bots — whisper may not work for regular accounts.
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Auto-Reply Section */}
+      <div className="settings-section">
+        <div
+          className="settings-section-header"
+          onClick={() => setShowAutoReply(!showAutoReply)}
+        >
+          <span className={`settings-section-toggle ${showAutoReply ? 'open' : ''}`}>
+            &#9654;
+          </span>
+          Auto-Reply
+        </div>
+        {showAutoReply && (
+          <>
+            {!oauthToken && (
+              <div className="setting-note">
+                OAuth token required for auto-reply. Set it in the Credentials section above.
+              </div>
+            )}
+            <div className="auto-reply-rules">
+              {autoReplyRules.map((rule, i) => (
+                <div key={i} className="auto-reply-rule">
+                  <span className="auto-reply-rule-channel">#{rule.channel}</span>
+                  <span className="auto-reply-rule-keyword">{rule.keyword}</span>
+                  <span className="auto-reply-rule-reply">{rule.reply}</span>
+                  <div className="auto-reply-rule-actions">
+                    <button
+                      className="auto-reply-rule-btn"
+                      onClick={() => handleToggleRule(i)}
+                      title={rule.enabled ? 'Disable' : 'Enable'}
+                    >
+                      {rule.enabled ? '\u2705' : '\u274C'}
+                    </button>
+                    <button
+                      className="auto-reply-rule-btn delete"
+                      onClick={() => handleRemoveRule(i)}
+                      title="Delete rule"
+                    >
+                      &#128465;
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="auto-reply-add-form">
+              <select
+                value={newRuleChannel}
+                onChange={(e) => setNewRuleChannel(e.target.value)}
+              >
+                <option value="">Channel</option>
+                {channels.map((ch) => (
+                  <option key={ch} value={ch}>
+                    {ch}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                placeholder="Keyword"
+                value={newRuleKeyword}
+                onChange={(e) => setNewRuleKeyword(e.target.value)}
+              />
+              <input
+                type="text"
+                placeholder="Reply ({username} = @poster)"
+                value={newRuleReply}
+                onChange={(e) => setNewRuleReply(e.target.value)}
+              />
+              <button className="auto-reply-add-btn" onClick={handleAddRule}>
+                +
+              </button>
+            </div>
+            <div className="setting-note">
+              Anti-spam: max 3 replies/min, 5min cooldown per user, 5sec between replies.
+            </div>
+          </>
         )}
       </div>
     </div>

@@ -1,9 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
-import { useTwitchChat } from './hooks/useTwitchChat';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTwitchChat, nextId } from './hooks/useTwitchChat';
+import { useLiveStatus } from './hooks/useLiveStatus';
 import { ChatMessages } from './components/ChatMessages';
 import { ChannelBar } from './components/ChannelBar';
 import { SettingsPanel } from './components/SettingsPanel';
 import { ChatStats } from './components/ChatStats';
+import { AutoReplyRule } from './services/autoReply';
 
 const CHANNELS_KEY = 'twitch-overlay-channels';
 const OPACITY_KEY = 'twitch-overlay-opacity';
@@ -11,6 +13,8 @@ const FONT_SIZE_KEY = 'twitch-overlay-font-size';
 const TIMESTAMPS_KEY = 'twitch-overlay-timestamps';
 const IDLE_TIMEOUT_KEY = 'twitch-overlay-idle-timeout';
 const KEYWORDS_KEY = 'twitch-overlay-keywords';
+const RETENTION_KEY = 'twitch-overlay-retention';
+const AUTO_REPLY_KEY = 'twitch-overlay-auto-reply';
 
 function loadFromStorage<T>(key: string, fallback: T): T {
   try {
@@ -33,9 +37,44 @@ export default function App() {
   const [highlightKeywords, setHighlightKeywords] = useState<string[]>(() => loadFromStorage(KEYWORDS_KEY, []));
   const [hotkey, setHotkey] = useState('Ctrl+Shift+Q');
   const [isIdle, setIsIdle] = useState(false);
+  const [retentionMinutes, setRetentionMinutes] = useState(() => loadFromStorage(RETENTION_KEY, 60));
+  const [autoReplyRules, setAutoReplyRules] = useState<AutoReplyRule[]>(() => loadFromStorage(AUTO_REPLY_KEY, []));
 
-  const { messages, connected, clearMessages } = useTwitchChat(channels);
+  // Credentials (loaded from Electron config)
+  const [oauthToken, setOauthToken] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [discordInvite, setDiscordInvite] = useState('');
+
+  // Toast notification
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => setToast(null), 3000);
+  }, []);
+
+  const { messages, connected, clearMessages, pushMessage, whisper } = useTwitchChat(
+    channels,
+    retentionMinutes,
+    oauthToken || undefined,
+    autoReplyRules
+  );
   const lastMessageTimeRef = useRef<number>(Date.now());
+
+  // Live status polling
+  useLiveStatus(channels, clientId, oauthToken, (channel, title) => {
+    pushMessage({
+      id: nextId(),
+      type: 'live',
+      channel,
+      username: channel,
+      color: '#ff5252',
+      message: `#${channel} went live - "${title}"`,
+      timestamp: new Date(),
+    });
+  });
 
   // Persist settings to localStorage
   useEffect(() => { localStorage.setItem(CHANNELS_KEY, JSON.stringify(channels)); }, [channels]);
@@ -44,6 +83,8 @@ export default function App() {
   useEffect(() => { localStorage.setItem(TIMESTAMPS_KEY, JSON.stringify(showTimestamps)); }, [showTimestamps]);
   useEffect(() => { localStorage.setItem(IDLE_TIMEOUT_KEY, JSON.stringify(idleTimeout)); }, [idleTimeout]);
   useEffect(() => { localStorage.setItem(KEYWORDS_KEY, JSON.stringify(highlightKeywords)); }, [highlightKeywords]);
+  useEffect(() => { localStorage.setItem(RETENTION_KEY, JSON.stringify(retentionMinutes)); }, [retentionMinutes]);
+  useEffect(() => { localStorage.setItem(AUTO_REPLY_KEY, JSON.stringify(autoReplyRules)); }, [autoReplyRules]);
 
   // Track last message time for auto-hide
   useEffect(() => {
@@ -75,8 +116,14 @@ export default function App() {
     window.electronAPI?.onHotkeyChanged((newHotkey: string) => {
       setHotkey(newHotkey);
     });
-    // Load current hotkey from main process
     window.electronAPI?.getHotkey().then(setHotkey);
+
+    // Load credentials from config
+    window.electronAPI?.getConfig().then((cfg) => {
+      setOauthToken(cfg.oauthToken);
+      setClientId(cfg.clientId);
+      setDiscordInvite(cfg.discordInvite);
+    });
   }, []);
 
   function handleAddChannel(channel: string) {
@@ -95,6 +142,47 @@ export default function App() {
   function handleHotkeyChange(newHotkey: string) {
     window.electronAPI?.setHotkey(newHotkey);
     setHotkey(newHotkey);
+  }
+
+  function handleOauthTokenChange(token: string) {
+    setOauthToken(token);
+    window.electronAPI?.setConfig({ oauthToken: token });
+  }
+
+  function handleClientIdChange(id: string) {
+    setClientId(id);
+    window.electronAPI?.setConfig({ clientId: id });
+  }
+
+  function handleDiscordInviteChange(invite: string) {
+    setDiscordInvite(invite);
+    window.electronAPI?.setConfig({ discordInvite: invite });
+  }
+
+  function handleUsernameClick(username: string, _channel: string) {
+    if (!discordInvite) {
+      showToast('Set a Discord invite link in Settings > Credentials first');
+      return;
+    }
+
+    if (oauthToken) {
+      // Try whisper first
+      whisper(username, discordInvite)
+        ?.then(() => {
+          showToast(`Whispered Discord invite to ${username}`);
+        })
+        .catch(() => {
+          // Fallback to clipboard
+          navigator.clipboard.writeText(discordInvite).then(() => {
+            showToast(`Whisper failed — invite copied to clipboard`);
+          });
+        });
+    } else {
+      // No auth, just copy to clipboard
+      navigator.clipboard.writeText(discordInvite).then(() => {
+        showToast(`Discord invite copied to clipboard`);
+      });
+    }
   }
 
   const overlayClasses = [
@@ -141,12 +229,23 @@ export default function App() {
           idleTimeout={idleTimeout}
           highlightKeywords={highlightKeywords}
           hotkey={hotkey}
+          retentionMinutes={retentionMinutes}
+          oauthToken={oauthToken}
+          clientId={clientId}
+          discordInvite={discordInvite}
+          autoReplyRules={autoReplyRules}
+          channels={channels}
           onOpacityChange={setOpacity}
           onFontSizeChange={setFontSize}
           onTimestampsChange={setShowTimestamps}
           onIdleTimeoutChange={setIdleTimeout}
           onHighlightKeywordsChange={setHighlightKeywords}
           onHotkeyChange={handleHotkeyChange}
+          onRetentionChange={setRetentionMinutes}
+          onOauthTokenChange={handleOauthTokenChange}
+          onClientIdChange={handleClientIdChange}
+          onDiscordInviteChange={handleDiscordInviteChange}
+          onAutoReplyRulesChange={setAutoReplyRules}
         />
       )}
 
@@ -168,6 +267,8 @@ export default function App() {
         filterChannel={filterChannel}
         showTimestamps={showTimestamps}
         highlightKeywords={highlightKeywords}
+        isInteractive={isInteractive}
+        onUsernameClick={handleUsernameClick}
       />
 
       <ChatStats messages={messages} />
@@ -177,6 +278,8 @@ export default function App() {
           Press {hotkey} to add channels
         </div>
       )}
+
+      {toast && <div className="toast-notification">{toast}</div>}
     </div>
   );
 }

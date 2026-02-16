@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, globalShortcut, screen } from 'electron';
+import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, globalShortcut, screen, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
 
@@ -12,6 +12,9 @@ let updateTrayMenu: (() => void) | null = null;
 interface OverlayConfig {
   hotkey: string;
   windowBounds?: { x: number; y: number; width: number; height: number };
+  oauthToken?: string;
+  clientId?: string;
+  discordInvite?: string;
 }
 
 const DEFAULT_HOTKEY = 'Ctrl+Shift+Q';
@@ -196,6 +199,28 @@ function createWindow() {
 
   ipcMain.handle('get-window-bounds', () => {
     return mainWindow?.getBounds();
+  });
+
+  // Open external URLs in default browser
+  ipcMain.on('open-external', (_event, url: string) => {
+    if (typeof url === 'string' && (url.startsWith('http://') || url.startsWith('https://'))) {
+      shell.openExternal(url);
+    }
+  });
+
+  // Config get/set for credentials
+  ipcMain.handle('get-config', () => ({
+    oauthToken: config.oauthToken || '',
+    clientId: config.clientId || '',
+    discordInvite: config.discordInvite || '',
+  }));
+
+  ipcMain.on('set-config', (_event, updates: Partial<OverlayConfig>) => {
+    if (updates.oauthToken !== undefined) config.oauthToken = updates.oauthToken;
+    if (updates.clientId !== undefined) config.clientId = updates.clientId;
+    if (updates.discordInvite !== undefined) config.discordInvite = updates.discordInvite;
+    saveConfig(config);
+    mainWindow?.webContents.send('config-changed', updates);
   });
 
   if (process.env.VITE_DEV_SERVER_URL) {

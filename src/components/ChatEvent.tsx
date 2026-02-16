@@ -9,6 +9,7 @@ const EVENT_CONFIG: Record<string, { icon: string; className: string }> = {
   sub: { icon: '\u2B50', className: 'chat-event-sub' },
   subgift: { icon: '\u{1F381}', className: 'chat-event-gift' },
   submysterygift: { icon: '\u{1F381}', className: 'chat-event-gift' },
+  live: { icon: '\u{1F534}', className: 'chat-event-live' },
 };
 
 export function ChatEvent({ message }: Props) {

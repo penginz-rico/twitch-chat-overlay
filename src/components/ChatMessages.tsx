@@ -10,6 +10,8 @@ interface Props {
   filterChannel: string | null;
   showTimestamps: boolean;
   highlightKeywords: string[];
+  isInteractive: boolean;
+  onUsernameClick?: (username: string, channel: string) => void;
 }
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -34,6 +36,19 @@ function MessageContent({ segments }: { segments: EmoteSegment[] }) {
             alt={seg.text}
             title={seg.text}
           />
+        ) : seg.type === 'link' ? (
+          <a
+            key={i}
+            className="chat-link"
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              window.electronAPI?.openExternal(seg.url!);
+            }}
+            title={seg.url}
+          >
+            {seg.text}
+          </a>
         ) : (
           <span key={i}>{seg.text}</span>
         )
@@ -42,7 +57,15 @@ function MessageContent({ segments }: { segments: EmoteSegment[] }) {
   );
 }
 
-export function ChatMessages({ messages, showChannelBadge, filterChannel, showTimestamps, highlightKeywords }: Props) {
+export function ChatMessages({
+  messages,
+  showChannelBadge,
+  filterChannel,
+  showTimestamps,
+  highlightKeywords,
+  isInteractive,
+  onUsernameClick,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
 
@@ -77,7 +100,7 @@ export function ChatMessages({ messages, showChannelBadge, filterChannel, showTi
   return (
     <div className="chat-messages" ref={containerRef} onScroll={handleScroll}>
       {filtered.map((msg) => {
-        // Event messages (raids, subs, etc.)
+        // Event messages (raids, subs, live, etc.)
         if (msg.type !== 'message') {
           return <ChatEvent key={msg.id} message={msg} />;
         }
@@ -114,7 +137,15 @@ export function ChatMessages({ messages, showChannelBadge, filterChannel, showTi
                 title={badge.name}
               />
             ))}
-            <span className="chat-username" style={{ color: msg.color }}>
+            <span
+              className={`chat-username ${isInteractive ? 'chat-username-clickable' : ''}`}
+              style={{ color: msg.color }}
+              onClick={
+                isInteractive && onUsernameClick
+                  ? () => onUsernameClick(msg.username, msg.channel)
+                  : undefined
+              }
+            >
               {msg.username}
             </span>
             <MessageContent segments={segments} />

@@ -6,10 +6,13 @@ A transparent, always-on-top overlay that displays Twitch chat over your games. 
 
 - **Transparent overlay** — sits on the right side of your screen showing live Twitch chat
 - **Click-through** — mouse clicks pass through to your game by default
-- **Global hotkey** (`Ctrl+Shift+O`) — toggles interactive mode to add/remove channels, scroll chat, and adjust settings
+- **Global hotkey** (`Ctrl+Shift+Q`) — toggles interactive mode to add/remove channels, scroll chat, and adjust settings
 - **Multi-channel** — monitor multiple channels at once with filter tabs and channel badges
-- **No login required** — connects anonymously to Twitch IRC (read-only)
-- **Customizable** — adjustable background opacity (0–100%), font size, and more
+- **Clickable links** — URLs in chat are clickable when in interactive mode, opening in your default browser
+- **Customizable** — adjustable background opacity (0–100%), font size, scrollback history, and more
+- **Auto-reply** — keyword-triggered auto-replies per channel with anti-spam protection
+- **Channel live alerts** — see a highlighted notification when a monitored channel goes live
+- **Discord whisper invite** — click a username to whisper a Discord invite link (with clipboard fallback)
 - **System tray** — runs in the background with tray controls
 - **Auto-scrolling** — chat scrolls automatically, pauses when you scroll up
 
@@ -27,22 +30,62 @@ npm run dev
 ## Usage
 
 1. **Launch the app** — the overlay appears on the right side of your screen (invisible until you add channels)
-2. **Press `Ctrl+Shift+O`** — enters interactive mode (purple border appears)
+2. **Press `Ctrl+Shift+Q`** — enters interactive mode (purple border appears)
 3. **Add a channel** — type a Twitch channel name (e.g. `bearded_odin`) and click +
-4. **Press `Ctrl+Shift+O` again** — locks the overlay back to click-through mode
+4. **Press `Ctrl+Shift+Q` again** — locks the overlay back to click-through mode
 5. **Chat messages** appear with colored usernames over your game
 
 ### Interactive Mode Controls
 - **Channel tabs** — click to filter chat to a single channel, or "All" to see everything
 - **x button** — remove a channel
-- **Settings gear** — adjust background opacity, font size, auto-hide timeout, highlight keywords, and hotkey
+- **Settings gear** — adjust background opacity, font size, auto-hide timeout, highlight keywords, scrollback history, credentials, auto-reply rules, and hotkey
 - **Lock icon** — return to click-through mode
+- **Click links** — URLs in chat messages are clickable and open in your default browser
+- **Click usernames** — sends a Discord invite whisper (or copies invite to clipboard)
+- **Scroll up** — pause auto-scroll to read chat history; click "New messages" to resume
 
 ### System Tray
 Right-click the purple tray icon for:
 - Toggle interactive/click-through mode
 - Show/Hide the overlay
 - Quit
+
+## Setting Up Twitch API Access
+
+Some features (auto-reply, live alerts, whispers) require Twitch API credentials:
+
+### OAuth Token
+1. Go to [Twitch Token Generator](https://twitchtokengenerator.com/) or use the [Twitch CLI](https://dev.twitch.tv/docs/cli/)
+2. Generate a token with these scopes:
+   - `chat:read` — read chat messages
+   - `chat:edit` — send chat messages (required for auto-reply)
+   - `whispers:edit` — send whispers (required for Discord invite whisper)
+3. Copy the token (starts with `oauth:`) and paste it in Settings > Credentials > OAuth
+
+### Client ID
+1. Go to the [Twitch Developer Console](https://dev.twitch.tv/console/apps)
+2. Register a new application (or use an existing one)
+3. Copy the Client ID and paste it in Settings > Credentials > Client ID
+
+### Discord Invite Link
+1. Create an invite link for your Discord server
+2. Paste it in Settings > Credentials > Discord
+
+## Auto-Reply
+
+Configure keyword-triggered auto-replies per channel:
+
+1. Open Settings > Auto-Reply
+2. Select a channel, enter a keyword and reply message
+3. Use `{username}` in the reply template to mention the original poster
+   - Example: keyword `hey Rico`, reply `hey {username}! Hope you're having a great day!`
+   - When someone says "hey Rico", the bot replies "hey @TheirName! Hope you're having a great day!"
+
+### Anti-Spam Protection
+- Maximum 3 replies per minute
+- 5-minute cooldown per user (won't reply to the same person twice within 5 minutes)
+- 5-second global cooldown between any replies
+- Never replies to itself
 
 ## Building
 
@@ -61,12 +104,17 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 
 | Setting | Range | Description |
 |---|---|---|
-| Opacity | 0–100% | Controls background transparency of the chat area, message bubbles, events, and stats bar. Text and emotes remain fully visible. |
+| Opacity | 0–100% | Controls background transparency of the chat area, message bubbles, events, and stats bar. 100% = solid, 0% = fully transparent. Text and emotes remain fully visible. |
 | Font Size | 10–24px | Chat message text size |
 | Timestamps | On/Off | Show message timestamps |
 | Auto-hide | 0–300s | Fade out the overlay after no messages for this long (0 = disabled) |
+| History | 5–120min | How far back to retain chat messages for scrollback (default: 60min) |
 | Highlights | Comma-separated | Keywords to highlight in chat (golden border + background) |
-| Hotkey | Key combo | Global shortcut to toggle interactive mode (default: `Ctrl+Shift+O`) |
+| Lock Key | Key combo | Global shortcut to toggle click-through mode (default: `Ctrl+Shift+Q`) |
+| OAuth Token | String | Twitch OAuth token for authenticated features |
+| Client ID | String | Twitch application Client ID for API access |
+| Discord Invite | URL | Discord invite link for the whisper invite feature |
+| Auto-Reply | Per-channel rules | Keyword-triggered auto-replies with `{username}` placeholder |
 
 ## Tech Stack
 
@@ -74,3 +122,4 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 - React + TypeScript
 - Vite
 - tmi.js (Twitch IRC)
+- Twitch Helix API (live status)

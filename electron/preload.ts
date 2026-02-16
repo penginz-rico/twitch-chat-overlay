@@ -13,4 +13,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   getWindowBounds: (): Promise<{ x: number; y: number; width: number; height: number }> =>
     ipcRenderer.invoke('get-window-bounds'),
+  openExternal: (url: string) => ipcRenderer.send('open-external', url),
+  getConfig: (): Promise<{ oauthToken: string; clientId: string; discordInvite: string }> =>
+    ipcRenderer.invoke('get-config'),
+  setConfig: (updates: Record<string, string>) => ipcRenderer.send('set-config', updates),
+  onConfigChanged: (callback: (updates: Record<string, string>) => void) => {
+    ipcRenderer.on('config-changed', (_event, updates) => callback(updates));
+  },
 });
