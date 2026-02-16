@@ -6,6 +6,7 @@ import { ChannelBar } from './components/ChannelBar';
 import { SettingsPanel } from './components/SettingsPanel';
 import { ChatStats } from './components/ChatStats';
 import { AutoReplyRule } from './services/autoReply';
+import { getUserId, getOwnUserId, sendWhisper } from './services/twitchApi';
 
 const CHANNELS_KEY = 'twitch-overlay-channels';
 const OPACITY_KEY = 'twitch-overlay-opacity';
@@ -159,29 +160,42 @@ export default function App() {
     window.electronAPI?.setConfig({ discordInvite: invite });
   }
 
-  function handleUsernameClick(username: string, _channel: string) {
+  async function handleUsernameClick(username: string, _channel: string) {
     if (!discordInvite) {
       showToast('Set a Discord invite link in Settings > Credentials first');
       return;
     }
 
-    if (oauthToken) {
-      // Try whisper first
-      whisper(username, discordInvite)
-        ?.then(() => {
-          showToast(`Whispered Discord invite to ${username}`);
-        })
-        .catch(() => {
-          // Fallback to clipboard
-          navigator.clipboard.writeText(discordInvite).then(() => {
+    if (oauthToken && clientId) {
+      // Use Helix API to whisper
+      showToast(`Sending whisper to ${username}...`);
+      try {
+        // Resolve both user IDs in parallel
+        const [fromId, toId] = await Promise.all([
+          getOwnUserId(clientId, oauthToken),
+          getUserId(username, clientId, oauthToken),
+        ]);
+
+        if (fromId && toId) {
+          const success = await sendWhisper(fromId, toId, discordInvite, clientId, oauthToken);
+          if (success) {
+            showToast(`Whispered Discord invite to ${username}`);
+          } else {
+            await navigator.clipboard.writeText(discordInvite);
             showToast(`Whisper failed — invite copied to clipboard`);
-          });
-        });
+          }
+        } else {
+          await navigator.clipboard.writeText(discordInvite);
+          showToast(`Could not resolve user — invite copied to clipboard`);
+        }
+      } catch {
+        await navigator.clipboard.writeText(discordInvite);
+        showToast(`Whisper failed — invite copied to clipboard`);
+      }
     } else {
       // No auth, just copy to clipboard
-      navigator.clipboard.writeText(discordInvite).then(() => {
-        showToast(`Discord invite copied to clipboard`);
-      });
+      await navigator.clipboard.writeText(discordInvite);
+      showToast(`Discord invite copied to clipboard`);
     }
   }
 
