@@ -12,7 +12,8 @@ A transparent, always-on-top overlay that displays Twitch chat over your games. 
 - **Customizable** — adjustable background opacity (0–100%), font size, scrollback history, and more
 - **Auto-reply** — keyword-triggered auto-replies per channel with anti-spam protection
 - **Channel live alerts** — see a highlighted notification when a monitored channel goes live
-- **Discord whisper invite** — click a username to whisper a Discord invite link (with clipboard fallback)
+- **Discord whisper invite** — click a username to whisper a Discord invite link (with confirmation dialog and clipboard fallback)
+- **Discord invite log** — successful whispers and clipboard copies appear as local-only events in chat
 - **System tray** — runs in the background with tray controls
 - **Auto-scrolling** — chat scrolls automatically, pauses when you scroll up
 
@@ -41,7 +42,7 @@ npm run dev
 - **Settings gear** — adjust background opacity, font size, auto-hide timeout, highlight keywords, scrollback history, credentials, auto-reply rules, and hotkey
 - **Lock icon** — return to click-through mode
 - **Click links** — URLs in chat messages are clickable and open in your default browser
-- **Click usernames** — sends a Discord invite whisper (or copies invite to clipboard)
+- **Click usernames** — shows a confirmation prompt, then whispers a Discord invite (or copies to clipboard). A local-only chat event logs the result
 - **Scroll up** — pause auto-scroll to read chat history; click "New messages" to resume
 
 ### System Tray
