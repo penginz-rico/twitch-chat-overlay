@@ -30,10 +30,42 @@ export interface ChatMessage {
 }
 
 const MAX_MESSAGES = 5000;
+const MESSAGES_STORAGE_KEY = 'twitch-overlay-messages';
 let messageIdCounter = 0;
 
 export function nextId(): string {
   return String(++messageIdCounter);
+}
+
+function loadPersistedMessages(retentionMinutes: number): ChatMessage[] {
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (!stored) return [];
+    const parsed: ChatMessage[] = JSON.parse(stored).map((m: any) => ({
+      ...m,
+      timestamp: new Date(m.timestamp),
+    }));
+    const cutoff = retentionMinutes > 0
+      ? Date.now() - retentionMinutes * 60 * 1000
+      : 0;
+    const valid = cutoff > 0
+      ? parsed.filter((m) => m.timestamp.getTime() > cutoff)
+      : parsed;
+    // Resume the id counter past any persisted ids
+    for (const m of valid) {
+      const num = parseInt(m.id, 10);
+      if (!isNaN(num) && num > messageIdCounter) messageIdCounter = num;
+    }
+    return valid;
+  } catch {
+    return [];
+  }
+}
+
+function persistMessages(messages: ChatMessage[]): void {
+  try {
+    localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messages));
+  } catch { /* ignore quota errors */ }
 }
 
 export function useTwitchChat(
@@ -42,13 +74,14 @@ export function useTwitchChat(
   oauthToken?: string,
   autoReplyRules?: AutoReplyRule[]
 ) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadPersistedMessages(retentionMinutes));
   const [connected, setConnected] = useState(false);
   const clientRef = useRef<tmi.Client | null>(null);
   const botUsernameRef = useRef<string>('');
 
   const clearMessages = useCallback(() => {
     setMessages([]);
+    localStorage.removeItem(MESSAGES_STORAGE_KEY);
   }, []);
 
   const pushMessage = useCallback(
@@ -90,6 +123,12 @@ export function useTwitchChat(
     }, 60000);
     return () => clearInterval(interval);
   }, [retentionMinutes]);
+
+  // Persist messages to localStorage (debounced)
+  useEffect(() => {
+    const timer = setTimeout(() => persistMessages(messages), 2000);
+    return () => clearTimeout(timer);
+  }, [messages]);
 
   useEffect(() => {
     if (channels.length === 0) {
