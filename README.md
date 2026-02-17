@@ -15,6 +15,7 @@ A transparent, always-on-top overlay that displays Twitch chat over your games. 
 - **Discord whisper invite** — click a username to whisper a Discord invite link (with confirmation dialog and clipboard fallback)
 - **Discord invite log** — successful whispers and clipboard copies appear as local-only events in chat
 - **System tray** — runs in the background with tray controls
+- **Persistent chat** — messages survive app restarts if they're within the History retention window
 - **Auto-scrolling** — chat scrolls automatically, pauses when you scroll up
 
 ## Quick Start
@@ -130,7 +131,7 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 | Font Size | 10–24px | Chat message text size |
 | Timestamps | On/Off | Show message timestamps |
 | Auto-hide | 0–300s | Fade out the overlay after no messages for this long (0 = disabled) |
-| History | 5–120min | How far back to retain chat messages for scrollback (default: 60min) |
+| History | 5–120min | How far back to retain chat messages for scrollback (default: 60min). Messages persist across restarts within this window. |
 | Highlights | Comma-separated | Keywords to highlight in chat (golden border + background) |
 | Lock Key | Key combo | Global shortcut to toggle click-through mode (default: `Ctrl+Shift+Q`) |
 | Client ID | String | Twitch application Client ID (from dev.twitch.tv) |
