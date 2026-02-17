@@ -84,6 +84,16 @@ export function ChatMessages({
     }
   }, [filtered.length, autoScroll]);
 
+  // Snap to bottom and resume auto-scroll when overlay is locked
+  useEffect(() => {
+    if (!isInteractive) {
+      setAutoScroll(true);
+      if (containerRef.current) {
+        containerRef.current.scrollTop = containerRef.current.scrollHeight;
+      }
+    }
+  }, [isInteractive]);
+
   function handleScroll() {
     if (!containerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
