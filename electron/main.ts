@@ -232,6 +232,36 @@ function createWindow() {
     mainWindow?.webContents.send('config-changed', updates);
   });
 
+  // Discord bot invite generation (runs in main process to avoid CORS)
+  ipcMain.handle('create-discord-invite', async (_event, botToken: string, channelId: string) => {
+    try {
+      const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/invites`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bot ${botToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          max_uses: 1,
+          max_age: 1800,
+          unique: true,
+        }),
+      });
+
+      if (!res.ok) {
+        const body = await res.text();
+        console.error(`Discord API error ${res.status}: ${body}`);
+        return null;
+      }
+
+      const data = await res.json();
+      return data.code ? `https://discord.gg/${data.code}` : null;
+    } catch (err) {
+      console.error('Discord invite error:', err);
+      return null;
+    }
+  });
+
   // Twitch OAuth flow
   ipcMain.handle('start-oauth', async (_event, clientId: string) => {
     const scopes = ['chat:read', 'chat:edit', 'user:manage:whispers'];

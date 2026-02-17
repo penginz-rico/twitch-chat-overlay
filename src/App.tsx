@@ -7,7 +7,6 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { ChatStats } from './components/ChatStats';
 import { AutoReplyRule } from './services/autoReply';
 import { getUserId, getOwnUserId, sendWhisper } from './services/twitchApi';
-import { createSingleUseInvite } from './services/discordApi';
 
 const CHANNELS_KEY = 'twitch-overlay-channels';
 const OPACITY_KEY = 'twitch-overlay-opacity';
@@ -195,7 +194,7 @@ export default function App() {
 
     if (discordInviteMode === 'bot' && discordBotToken && discordChannelId) {
       showToast('Generating single-use invite...');
-      invite = await createSingleUseInvite(discordBotToken, discordChannelId);
+      invite = await window.electronAPI?.createDiscordInvite(discordBotToken, discordChannelId) ?? null;
       if (!invite) {
         showToast('Failed to generate Discord invite — check bot token and channel ID');
         return;

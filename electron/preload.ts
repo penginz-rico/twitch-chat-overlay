@@ -21,4 +21,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('config-changed', (_event, updates) => callback(updates));
   },
   startOAuth: (clientId: string): Promise<string> => ipcRenderer.invoke('start-oauth', clientId),
+  createDiscordInvite: (botToken: string, channelId: string): Promise<string | null> =>
+    ipcRenderer.invoke('create-discord-invite', botToken, channelId),
 });

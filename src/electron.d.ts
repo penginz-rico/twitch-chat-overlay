@@ -18,6 +18,7 @@ interface ElectronAPI {
   setConfig: (updates: Record<string, string>) => void;
   onConfigChanged: (callback: (updates: Record<string, string>) => void) => void;
   startOAuth: (clientId: string) => Promise<string>;
+  createDiscordInvite: (botToken: string, channelId: string) => Promise<string | null>;
 }
 
 interface Window {
