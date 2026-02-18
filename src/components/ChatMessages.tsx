@@ -72,7 +72,7 @@ export function ChatMessages({
   autoScrollRef.current = autoScroll;
 
   const filtered = filterChannel
-    ? messages.filter((m) => m.channel === filterChannel)
+    ? messages.filter((m) => m.channel.split('/').includes(filterChannel))
     : messages;
 
   const keywordsLower = useMemo(
@@ -134,7 +134,7 @@ export function ChatMessages({
       {filtered.map((msg) => {
         // Event messages (raids, subs, live, etc.)
         if (msg.type !== 'message') {
-          return <ChatEvent key={msg.id} message={msg} />;
+          return <ChatEvent key={msg.id} message={msg} showChannelBadge={showChannelBadge} />;
         }
 
         const role = getUserRole(msg.badges);

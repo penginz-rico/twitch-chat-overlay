@@ -15,6 +15,7 @@ export type MessageType = 'message' | 'raid' | 'sub' | 'subgift' | 'submysterygi
 
 export interface ChatMessage {
   id: string;
+  twitchId?: string;
   type: MessageType;
   channel: string;
   username: string;
@@ -87,6 +88,21 @@ export function useTwitchChat(
   const pushMessage = useCallback(
     (msg: ChatMessage) => {
       setMessages((prev) => {
+        // Dedup: merge shared/combined chat messages with the same Twitch message ID
+        if (msg.twitchId && msg.type === 'message') {
+          for (let i = prev.length - 1; i >= Math.max(0, prev.length - 50); i--) {
+            if (prev[i].twitchId === msg.twitchId) {
+              const existing = prev[i];
+              const channels = existing.channel.split('/');
+              if (channels.includes(msg.channel)) return prev;
+              const updated = { ...existing, channel: existing.channel + '/' + msg.channel };
+              const next = [...prev];
+              next[i] = updated;
+              return next;
+            }
+          }
+        }
+
         const cutoff =
           retentionMinutes > 0
             ? Date.now() - retentionMinutes * 60 * 1000
@@ -178,6 +194,7 @@ export function useTwitchChat(
 
       pushMessage({
         id: nextId(),
+        twitchId: tags['id'],
         type: 'message',
         channel,
         username,
