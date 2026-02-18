@@ -116,7 +116,7 @@ export function ChatMessages({
   }, []);
 
   function handleScroll() {
-    if (!containerRef.current) return;
+    if (!containerRef.current || !isInteractive) return;
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
     const atBottom = scrollHeight - scrollTop - clientHeight < 40;
     setAutoScroll(atBottom);
