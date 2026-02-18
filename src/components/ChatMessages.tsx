@@ -68,6 +68,8 @@ export function ChatMessages({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
+  const autoScrollRef = useRef(autoScroll);
+  autoScrollRef.current = autoScroll;
 
   const filtered = filterChannel
     ? messages.filter((m) => m.channel === filterChannel)
@@ -78,9 +80,16 @@ export function ChatMessages({
     [highlightKeywords.join(',')]
   );
 
-  useEffect(() => {
-    if (autoScroll && containerRef.current) {
+  function scrollToBottom() {
+    if (containerRef.current) {
       containerRef.current.scrollTop = containerRef.current.scrollHeight;
+    }
+  }
+
+  useEffect(() => {
+    if (autoScroll) {
+      // Use rAF to ensure layout is settled before scrolling
+      requestAnimationFrame(scrollToBottom);
     }
   }, [filtered.length, autoScroll]);
 
@@ -88,11 +97,23 @@ export function ChatMessages({
   useEffect(() => {
     if (!isInteractive) {
       setAutoScroll(true);
-      if (containerRef.current) {
-        containerRef.current.scrollTop = containerRef.current.scrollHeight;
-      }
+      requestAnimationFrame(scrollToBottom);
     }
   }, [isInteractive]);
+
+  // Re-scroll when emote/badge images finish loading (they expand container height)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const handleImageLoad = () => {
+      if (autoScrollRef.current) {
+        scrollToBottom();
+      }
+    };
+    // Use capture phase since load events don't bubble
+    container.addEventListener('load', handleImageLoad, true);
+    return () => container.removeEventListener('load', handleImageLoad, true);
+  }, []);
 
   function handleScroll() {
     if (!containerRef.current) return;
@@ -168,9 +189,7 @@ export function ChatMessages({
           className="scroll-btn"
           onClick={() => {
             setAutoScroll(true);
-            if (containerRef.current) {
-              containerRef.current.scrollTop = containerRef.current.scrollHeight;
-            }
+            requestAnimationFrame(scrollToBottom);
           }}
         >
           &#8595; New messages
