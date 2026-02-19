@@ -17,10 +17,17 @@ const EVENT_CONFIG: Record<string, { icon: string; className: string }> = {
 export function ChatEvent({ message, showChannelBadge }: Props) {
   const config = EVENT_CONFIG[message.type] || { icon: '\u2728', className: '' };
 
+  // Always show channel badge for raid events so you know which channel is being raided
+  const alwaysShowChannel = message.type === 'raid';
+
   return (
     <div className={`chat-event ${config.className}`}>
-      {showChannelBadge && (
-        <span className="channel-badge">{message.channel}</span>
+      {(showChannelBadge || alwaysShowChannel) && (
+        <>
+          {message.channel.split('/').map((ch) => (
+            <span key={ch} className="channel-badge">{ch}</span>
+          ))}
+        </>
       )}
       <span className="chat-event-icon">{config.icon}</span>
       <span className="chat-event-text">{message.message}</span>

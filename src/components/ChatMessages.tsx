@@ -71,9 +71,37 @@ export function ChatMessages({
   const autoScrollRef = useRef(autoScroll);
   autoScrollRef.current = autoScroll;
 
+  // Co-stream dedup: merge duplicate messages from the same user with identical text
+  // across different channels into a single message with combined channel labels.
+  // Scans backward through recent messages since duplicates may not be strictly adjacent.
+  const merged = useMemo(() => {
+    const result: ChatMessage[] = [];
+    for (const msg of messages) {
+      if (msg.type === 'message') {
+        let foundMatch = false;
+        for (let i = result.length - 1; i >= Math.max(0, result.length - 20); i--) {
+          const existing = result[i];
+          if (existing.type !== 'message') continue;
+          if (
+            existing.username.toLowerCase() === msg.username.toLowerCase() &&
+            existing.message === msg.message &&
+            !existing.channel.split('/').includes(msg.channel)
+          ) {
+            result[i] = { ...existing, channel: existing.channel + '/' + msg.channel };
+            foundMatch = true;
+            break;
+          }
+        }
+        if (foundMatch) continue;
+      }
+      result.push(msg);
+    }
+    return result;
+  }, [messages]);
+
   const filtered = filterChannel
-    ? messages.filter((m) => m.channel.split('/').includes(filterChannel))
-    : messages;
+    ? merged.filter((m) => m.channel.split('/').includes(filterChannel))
+    : merged;
 
   const keywordsLower = useMemo(
     () => highlightKeywords.map((k) => k.toLowerCase()).filter(Boolean),
@@ -157,9 +185,9 @@ export function ChatMessages({
             {showTimestamps && (
               <span className="chat-time">{formatTime(msg.timestamp)}</span>
             )}
-            {showChannelBadge && (
-              <span className="channel-badge">{msg.channel}</span>
-            )}
+            {showChannelBadge && msg.channel.split('/').map((ch) => (
+              <span key={ch} className="channel-badge">{ch}</span>
+            ))}
             {badges.map((badge) => (
               <img
                 key={badge.name}

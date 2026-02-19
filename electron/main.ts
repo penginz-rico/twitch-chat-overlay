@@ -332,6 +332,15 @@ function createWindow() {
     });
   });
 
+  // F12 to toggle DevTools for troubleshooting
+  globalShortcut.register('F12', () => {
+    if (mainWindow?.webContents.isDevToolsOpened()) {
+      mainWindow.webContents.closeDevTools();
+    } else {
+      mainWindow?.webContents.openDevTools({ mode: 'detach' });
+    }
+  });
+
   if (process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {

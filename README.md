@@ -17,8 +17,9 @@ A transparent, always-on-top overlay that displays Twitch chat over your games. 
 - **System tray** — runs in the background with tray controls
 - **Persistent chat** — messages survive app restarts if they're within the History retention window
 - **Auto-scrolling** — chat scrolls automatically, pauses when you scroll up
-- **Combined chat dedup** — messages from shared/combined chats are merged and show both channel names
-- **Event channel badges** — raids, subs, and other events show which channel they occurred on
+- **Co-stream dedup** — duplicate messages from the same user across co-streaming channels are merged into a single line with both channel badges
+- **Event channel badges** — raids always show which channel they occurred on; other events show channel badges in multi-channel view
+- **F12 DevTools** — press F12 to open a detached DevTools window for troubleshooting
 
 ## Quick Start
 
