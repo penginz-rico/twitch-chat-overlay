@@ -487,6 +487,10 @@ body {
   color: #444;
 }
 
+.stat-version {
+  color: #666;
+}
+
 /* Scroll to bottom button */
 .scroll-btn {
   position: sticky;

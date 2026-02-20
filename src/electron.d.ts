@@ -21,6 +21,8 @@ interface ElectronAPI {
   createDiscordInvite: (botToken: string, channelId: string) => Promise<string | null>;
 }
 
+declare const __APP_VERSION__: string;
+
 interface Window {
   electronAPI?: ElectronAPI;
 }

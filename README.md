@@ -20,6 +20,7 @@ A transparent, always-on-top overlay that displays Twitch chat over your games. 
 - **Co-stream dedup** — duplicate messages from the same user across co-streaming channels are merged into a single line with both channel badges
 - **Event channel badges** — raids always show which channel they occurred on; other events show channel badges in multi-channel view
 - **F12 DevTools** — press F12 to open a detached DevTools window for troubleshooting
+- **Version display** — current version shown in the stats bar (sourced from package.json via semantic versioning)
 
 ## Quick Start
 
@@ -145,6 +146,16 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 | Channel ID | String | Discord channel ID for invite generation (bot mode) |
 | Auto-Reply | Per-channel rules | Keyword-triggered auto-replies with `{username}` placeholder |
 
+## Versioning
+
+This project uses [semantic versioning](https://semver.org/) (`Major.Minor.Patch`):
+
+- **Patch** (1.1.**1**) — bug fixes
+- **Minor** (1.**2**.0) — new features
+- **Major** (**2**.0.0) — breaking changes or major overhauls
+
+The version is defined in `package.json` and displayed in the stats bar at the bottom of the overlay. When making changes, bump the version in `package.json` and run `npm run package`.
+
 ## Tech Stack
 
 - Electron
@@ -152,3 +163,7 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 - Vite
 - tmi.js (Twitch IRC)
 - Twitch Helix API (live status)
+
+## License
+
+This project is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) — free to use, share, and modify for non-commercial purposes.

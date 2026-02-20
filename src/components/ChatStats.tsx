@@ -29,13 +29,19 @@ export function ChatStats({ messages }: Props) {
     return { msgsPerMin: recentCount, uniqueChatters: chatters.size };
   }, [messages.length]);
 
-  if (stats.msgsPerMin === 0 && stats.uniqueChatters === 0) return null;
+  const hasActivity = stats.msgsPerMin > 0 || stats.uniqueChatters > 0;
 
   return (
     <div className="chat-stats">
-      <span className="stat">{stats.msgsPerMin} msg/min</span>
-      <span className="stat-sep">|</span>
-      <span className="stat">{stats.uniqueChatters} chatters</span>
+      {hasActivity && (
+        <>
+          <span className="stat">{stats.msgsPerMin} msg/min</span>
+          <span className="stat-sep">|</span>
+          <span className="stat">{stats.uniqueChatters} chatters</span>
+          <span className="stat-sep">|</span>
+        </>
+      )}
+      <span className="stat stat-version">v{__APP_VERSION__}</span>
     </div>
   );
 }
