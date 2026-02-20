@@ -10,8 +10,13 @@ A transparent, always-on-top overlay that displays Twitch chat over your games. 
 - **Multi-channel** — monitor multiple channels at once with filter tabs and channel badges
 - **Clickable links** — URLs in chat are clickable when in interactive mode, opening in your default browser
 - **Customizable** — adjustable background opacity (0–100%), font size, scrollback history, and more
-- **Auto-reply** — keyword-triggered auto-replies per channel with anti-spam protection
+- **Auto-reply** — keyword-triggered auto-replies per channel with anti-spam protection and test preview
 - **Channel live alerts** — see a highlighted notification when a monitored channel goes live
+- **Follow alerts** — get notified when someone follows (polls every 60s; requires mod/broadcaster auth)
+- **First-time chatter badge** — NEW badge highlights first-time chatters in a channel
+- **Channel point redemptions** — redemption messages are marked with a ⭐ icon and yellow left-border
+- **Per-channel color coding** — each channel gets an auto-assigned color (or pick your own) for badges and tabs
+- **Mod actions** — 🛡 button on each message for timeout (60s/10m/1h) and ban (toggle in Settings)
 - **Discord whisper invite** — click a username to whisper a Discord invite link (with confirmation dialog and clipboard fallback)
 - **Discord invite log** — successful whispers and clipboard copies appear as local-only events in chat
 - **System tray** — runs in the background with tray controls
@@ -144,7 +149,10 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 | Invite Link | URL | Discord invite link (static mode) |
 | Bot Token | String | Discord bot token (bot mode) |
 | Channel ID | String | Discord channel ID for invite generation (bot mode) |
-| Auto-Reply | Per-channel rules | Keyword-triggered auto-replies with `{username}` placeholder |
+| Auto-Reply | Per-channel rules | Keyword-triggered auto-replies with `{username}` placeholder. Click ▶ on a rule to preview the reply. |
+| Channel Colors | Color picker | Auto-assigned color per channel for badges and tabs; override with the color picker in Settings |
+| Mod Actions | On/Off | Show a 🛡 button on each message in interactive mode. Timeout (60s/10m/1h) or ban the user. Requires re-authorization. |
+| Follow Alerts | On/Off | Show a 💜 alert when someone follows. Polls every 60s. Requires re-authorization. |
 
 ## Versioning
 

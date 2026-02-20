@@ -11,7 +11,7 @@ import {
   expandReply,
 } from '../services/autoReply';
 
-export type MessageType = 'message' | 'raid' | 'sub' | 'subgift' | 'submysterygift' | 'live' | 'discord';
+export type MessageType = 'message' | 'raid' | 'sub' | 'subgift' | 'submysterygift' | 'live' | 'discord' | 'follow';
 
 export interface ChatMessage {
   id: string;
@@ -28,6 +28,9 @@ export interface ChatMessage {
   viewers?: number;
   recipient?: string;
   giftCount?: number;
+  isFirstMsg?: boolean;
+  isRedemption?: boolean;
+  redemptionId?: string;
 }
 
 const MAX_MESSAGES = 5000;
@@ -176,6 +179,7 @@ export function useTwitchChat(
       }
 
       const username = tags['display-name'] || tags.username || 'anonymous';
+      const redemptionId = tags['custom-reward-id'] as string | undefined;
 
       pushMessage({
         id: nextId(),
@@ -188,6 +192,9 @@ export function useTwitchChat(
         timestamp: new Date(),
         emotes: tags.emotes as Record<string, string[]> | undefined,
         badges: tags.badges as Record<string, string> | undefined,
+        isFirstMsg: (tags as any)['first-msg'] === '1' || (tags as any)['first-msg'] === true || undefined,
+        isRedemption: redemptionId ? true : undefined,
+        redemptionId: redemptionId || undefined,
       });
 
       // Auto-reply check

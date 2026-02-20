@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AutoReplyRule } from '../services/autoReply';
+import { AutoReplyRule, expandReply } from '../services/autoReply';
 
 interface Props {
   opacity: number;
@@ -17,6 +17,9 @@ interface Props {
   discordInviteMode: 'static' | 'bot';
   autoReplyRules: AutoReplyRule[];
   channels: string[];
+  channelColors: Record<string, string>;
+  modActionsEnabled: boolean;
+  followAlertsEnabled: boolean;
   onOpacityChange: (value: number) => void;
   onFontSizeChange: (value: number) => void;
   onTimestampsChange: (value: boolean) => void;
@@ -31,24 +34,32 @@ interface Props {
   onDiscordChannelIdChange: (channelId: string) => void;
   onDiscordInviteModeChange: (mode: 'static' | 'bot') => void;
   onAutoReplyRulesChange: (rules: AutoReplyRule[]) => void;
+  onChannelColorChange: (channel: string, color: string) => void;
+  onModActionsEnabledChange: (enabled: boolean) => void;
+  onFollowAlertsEnabledChange: (enabled: boolean) => void;
 }
 
 export function SettingsPanel({
   opacity, fontSize, showTimestamps, idleTimeout, highlightKeywords, hotkey,
   retentionMinutes, oauthToken, clientId, discordInvite,
   discordBotToken, discordChannelId, discordInviteMode,
-  autoReplyRules, channels,
+  autoReplyRules, channels, channelColors, modActionsEnabled, followAlertsEnabled,
   onOpacityChange, onFontSizeChange, onTimestampsChange, onIdleTimeoutChange,
   onHighlightKeywordsChange, onHotkeyChange, onRetentionChange,
   onOauthTokenChange, onClientIdChange, onDiscordInviteChange,
   onDiscordBotTokenChange, onDiscordChannelIdChange, onDiscordInviteModeChange,
-  onAutoReplyRulesChange,
+  onAutoReplyRulesChange, onChannelColorChange, onModActionsEnabledChange,
+  onFollowAlertsEnabledChange,
 }: Props) {
   const [keywordsInput, setKeywordsInput] = useState(highlightKeywords.join(', '));
   const [capturingHotkey, setCapturingHotkey] = useState(false);
   const [showCredentials, setShowCredentials] = useState(false);
   const [showAutoReply, setShowAutoReply] = useState(false);
+  const [showChannelColors, setShowChannelColors] = useState(false);
+  const [showModActions, setShowModActions] = useState(false);
+  const [showFollowAlerts, setShowFollowAlerts] = useState(false);
   const [oauthStatus, setOauthStatus] = useState<'idle' | 'authorizing' | 'success' | 'error'>('idle');
+  const [testingRuleIdx, setTestingRuleIdx] = useState<number | null>(null);
 
   // Auto-reply add form state
   const [newRuleChannel, setNewRuleChannel] = useState('');
@@ -222,6 +233,110 @@ export function SettingsPanel({
         )}
       </div>
 
+      {/* Channel Colors Section */}
+      {channels.length > 0 && (
+        <div className="settings-section">
+          <div
+            className="settings-section-header"
+            onClick={() => setShowChannelColors(!showChannelColors)}
+          >
+            <span className={`settings-section-toggle ${showChannelColors ? 'open' : ''}`}>
+              &#9654;
+            </span>
+            Channel Colors
+          </div>
+          {showChannelColors && (
+            <div className="channel-color-list">
+              {channels.map((ch) => (
+                <div key={ch} className="channel-color-row">
+                  <span className="channel-color-name" style={{ color: channelColors[ch] || '#9147ff' }}>
+                    {ch}
+                  </span>
+                  <input
+                    type="color"
+                    className="channel-color-picker"
+                    value={channelColors[ch] || '#9147ff'}
+                    onChange={(e) => onChannelColorChange(ch, e.target.value)}
+                    title={`Color for #${ch}`}
+                  />
+                </div>
+              ))}
+              <div className="setting-note">Pick a color for each channel's badge and tab.</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Mod Actions Section */}
+      <div className="settings-section">
+        <div
+          className="settings-section-header"
+          onClick={() => setShowModActions(!showModActions)}
+        >
+          <span className={`settings-section-toggle ${showModActions ? 'open' : ''}`}>
+            &#9654;
+          </span>
+          Mod Actions
+        </div>
+        {showModActions && (
+          <>
+            <div className="setting-row">
+              <label>Enable</label>
+              <input
+                type="checkbox"
+                checked={modActionsEnabled}
+                onChange={(e) => onModActionsEnabledChange(e.target.checked)}
+              />
+            </div>
+            {modActionsEnabled && !oauthToken && (
+              <div className="setting-note">
+                Authorize with Twitch in Credentials to use mod actions. Re-authorize if you already have a token — new scopes are required.
+              </div>
+            )}
+            {modActionsEnabled && oauthToken && (
+              <div className="setting-note">
+                A 🛡 button appears on each message in interactive mode. You must be a moderator or broadcaster in the channel.
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Follow Alerts Section */}
+      <div className="settings-section">
+        <div
+          className="settings-section-header"
+          onClick={() => setShowFollowAlerts(!showFollowAlerts)}
+        >
+          <span className={`settings-section-toggle ${showFollowAlerts ? 'open' : ''}`}>
+            &#9654;
+          </span>
+          Follow Alerts
+        </div>
+        {showFollowAlerts && (
+          <>
+            <div className="setting-row">
+              <label>Enable</label>
+              <input
+                type="checkbox"
+                checked={followAlertsEnabled}
+                onChange={(e) => onFollowAlertsEnabledChange(e.target.checked)}
+              />
+            </div>
+            {followAlertsEnabled && !oauthToken && (
+              <div className="setting-note">
+                Authorize with Twitch in Credentials to enable follow alerts. Re-authorize if needed — new scopes are required.
+              </div>
+            )}
+            {followAlertsEnabled && oauthToken && (
+              <div className="setting-note">
+                Polls for new followers every 60s. You must be the broadcaster or a moderator of the channel.
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
       {/* Credentials Section */}
       <div className="settings-section">
         <div
@@ -325,7 +440,7 @@ export function SettingsPanel({
             )}
             <div className="setting-note">
               Enter your Client ID from dev.twitch.tv, then click Authorize to log in via Twitch.
-              Grants chat read/write and whisper permissions.
+              Grants chat read/write, whisper, mod, and follower permissions.
             </div>
           </>
         )}
@@ -358,6 +473,13 @@ export function SettingsPanel({
                   <div className="auto-reply-rule-actions">
                     <button
                       className="auto-reply-rule-btn"
+                      onClick={() => setTestingRuleIdx(testingRuleIdx === i ? null : i)}
+                      title="Test reply"
+                    >
+                      &#9654;
+                    </button>
+                    <button
+                      className="auto-reply-rule-btn"
                       onClick={() => handleToggleRule(i)}
                       title={rule.enabled ? 'Disable' : 'Enable'}
                     >
@@ -371,6 +493,11 @@ export function SettingsPanel({
                       &#128465;
                     </button>
                   </div>
+                  {testingRuleIdx === i && (
+                    <div className="auto-reply-test-preview">
+                      {expandReply(rule.reply, 'testuser')}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -403,7 +530,7 @@ export function SettingsPanel({
               </button>
             </div>
             <div className="setting-note">
-              Anti-spam: max 3 replies/min, 5min cooldown per user, 5sec between replies.
+              Anti-spam: max 3 replies/min, 5min cooldown per user, 5sec between replies. Click ▶ to preview reply.
             </div>
           </>
         )}

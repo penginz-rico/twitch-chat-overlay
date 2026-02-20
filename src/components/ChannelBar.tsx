@@ -3,6 +3,7 @@ import { useState } from 'react';
 interface Props {
   channels: string[];
   filterChannel: string | null;
+  channelColors?: Record<string, string>;
   onAdd: (channel: string) => void;
   onRemove: (channel: string) => void;
   onFilter: (channel: string | null) => void;
@@ -10,7 +11,7 @@ interface Props {
   connected: boolean;
 }
 
-export function ChannelBar({ channels, filterChannel, onAdd, onRemove, onFilter, onClear, connected }: Props) {
+export function ChannelBar({ channels, filterChannel, channelColors, onAdd, onRemove, onFilter, onClear, connected }: Props) {
   const [input, setInput] = useState('');
 
   function handleAdd() {
@@ -38,23 +39,28 @@ export function ChannelBar({ channels, filterChannel, onAdd, onRemove, onFilter,
         >
           All
         </button>
-        {channels.map((ch) => (
-          <div key={ch} className="channel-tab-wrapper">
-            <button
-              className={`channel-tab ${filterChannel === ch ? 'active' : ''}`}
-              onClick={() => onFilter(ch)}
-            >
-              {ch}
-            </button>
-            <button
-              className="channel-remove"
-              onClick={() => onRemove(ch)}
-              title={`Remove ${ch}`}
-            >
-              x
-            </button>
-          </div>
-        ))}
+        {channels.map((ch) => {
+          const color = channelColors?.[ch] || '#9147ff';
+          const isActive = filterChannel === ch;
+          return (
+            <div key={ch} className="channel-tab-wrapper">
+              <button
+                className={`channel-tab ${isActive ? 'active' : ''}`}
+                onClick={() => onFilter(ch)}
+                style={isActive ? { borderColor: color, background: `${color}30`, color: '#e0e0e0' } : {}}
+              >
+                {ch}
+              </button>
+              <button
+                className="channel-remove"
+                onClick={() => onRemove(ch)}
+                title={`Remove ${ch}`}
+              >
+                x
+              </button>
+            </div>
+          );
+        })}
       </div>
 
       <div className="channel-add">

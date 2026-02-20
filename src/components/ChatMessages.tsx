@@ -4,6 +4,8 @@ import { parseAllEmotes, EmoteSegment } from '../services/emotes';
 import { getBadges, getUserRole } from '../services/badges';
 import { ChatEvent } from './ChatEvent';
 
+export type ModAction = { type: 'timeout'; duration: number } | { type: 'ban' };
+
 interface Props {
   messages: ChatMessage[];
   showChannelBadge: boolean;
@@ -11,7 +13,10 @@ interface Props {
   showTimestamps: boolean;
   highlightKeywords: string[];
   isInteractive: boolean;
+  channelColors?: Record<string, string>;
+  modActionsEnabled?: boolean;
   onUsernameClick?: (username: string, channel: string) => void;
+  onModAction?: (username: string, channel: string, action: ModAction) => void;
 }
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -64,12 +69,16 @@ export function ChatMessages({
   showTimestamps,
   highlightKeywords,
   isInteractive,
+  channelColors,
+  modActionsEnabled,
   onUsernameClick,
+  onModAction,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
   const autoScrollRef = useRef(autoScroll);
   autoScrollRef.current = autoScroll;
+  const [modMenuId, setModMenuId] = useState<string | null>(null);
 
   // Co-stream dedup: merge duplicate messages from the same user with identical text
   // across different channels into a single message with combined channel labels.
@@ -125,6 +134,7 @@ export function ChatMessages({
   useEffect(() => {
     if (!isInteractive) {
       setAutoScroll(true);
+      setModMenuId(null);
       requestAnimationFrame(scrollToBottom);
     }
   }, [isInteractive]);
@@ -156,13 +166,29 @@ export function ChatMessages({
     return keywordsLower.some((kw) => lower.includes(kw));
   }
 
+  function getChannelColor(ch: string): string {
+    return channelColors?.[ch] || '#9147ff';
+  }
+
   return (
-    <div className="chat-messages" ref={containerRef} onScroll={handleScroll}>
+    <div
+      className="chat-messages"
+      ref={containerRef}
+      onScroll={handleScroll}
+      onClick={() => setModMenuId(null)}
+    >
       <div className="chat-messages-spacer" />
       {filtered.map((msg) => {
         // Event messages (raids, subs, live, etc.)
         if (msg.type !== 'message') {
-          return <ChatEvent key={msg.id} message={msg} showChannelBadge={showChannelBadge} />;
+          return (
+            <ChatEvent
+              key={msg.id}
+              message={msg}
+              showChannelBadge={showChannelBadge}
+              channelColors={channelColors}
+            />
+          );
         }
 
         const role = getUserRole(msg.badges);
@@ -170,24 +196,41 @@ export function ChatMessages({
         const segments = parseAllEmotes(msg.message, msg.emotes, msg.channel);
         const isHighlighted = hasKeywordMatch(msg.message);
         const rgb = hexToRgb(msg.color);
-        const userBg = rgb
-          ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08)`
-          : undefined;
+        const userBg = rgb ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08)` : undefined;
 
         const classes = [
           'chat-msg',
           role ? `chat-msg-${role}` : '',
           isHighlighted ? 'chat-msg-highlight' : '',
+          msg.isRedemption ? 'chat-msg-redemption' : '',
         ].filter(Boolean).join(' ');
+
+        const showModBtn = isInteractive && modActionsEnabled;
+        const modOpen = modMenuId === msg.id;
 
         return (
           <div key={msg.id} className={classes} style={userBg ? { background: userBg } : undefined}>
             {showTimestamps && (
               <span className="chat-time">{formatTime(msg.timestamp)}</span>
             )}
-            {showChannelBadge && msg.channel.split('/').map((ch) => (
-              <span key={ch} className="channel-badge">{ch}</span>
-            ))}
+            {msg.isFirstMsg && (
+              <span className="chat-first-badge" title="First-time chatter">NEW</span>
+            )}
+            {msg.isRedemption && (
+              <span className="chat-redemption-icon" title="Channel points redemption">&#127775;</span>
+            )}
+            {showChannelBadge && msg.channel.split('/').map((ch) => {
+              const color = getChannelColor(ch);
+              return (
+                <span
+                  key={ch}
+                  className="channel-badge"
+                  style={{ background: `${color}30`, color }}
+                >
+                  {ch}
+                </span>
+              );
+            })}
             {badges.map((badge) => (
               <img
                 key={badge.name}
@@ -209,6 +252,52 @@ export function ChatMessages({
               {msg.username}
             </span>
             <MessageContent segments={segments} />
+            {showModBtn && (
+              <div
+                className={`chat-msg-action-area ${modOpen ? 'open' : ''}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {!modOpen ? (
+                  <button
+                    className="mod-btn"
+                    title="Mod actions"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setModMenuId(msg.id);
+                    }}
+                  >
+                    🛡
+                  </button>
+                ) : (
+                  <div className="mod-menu">
+                    <button
+                      className="mod-menu-btn"
+                      onClick={() => { onModAction?.(msg.username, msg.channel, { type: 'timeout', duration: 60 }); setModMenuId(null); }}
+                    >
+                      60s
+                    </button>
+                    <button
+                      className="mod-menu-btn"
+                      onClick={() => { onModAction?.(msg.username, msg.channel, { type: 'timeout', duration: 600 }); setModMenuId(null); }}
+                    >
+                      10m
+                    </button>
+                    <button
+                      className="mod-menu-btn"
+                      onClick={() => { onModAction?.(msg.username, msg.channel, { type: 'timeout', duration: 3600 }); setModMenuId(null); }}
+                    >
+                      1h
+                    </button>
+                    <button
+                      className="mod-menu-btn mod-menu-btn-ban"
+                      onClick={() => { onModAction?.(msg.username, msg.channel, { type: 'ban' }); setModMenuId(null); }}
+                    >
+                      Ban
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         );
       })}

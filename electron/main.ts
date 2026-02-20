@@ -264,7 +264,7 @@ function createWindow() {
 
   // Twitch OAuth flow
   ipcMain.handle('start-oauth', async (_event, clientId: string) => {
-    const scopes = ['chat:read', 'chat:edit', 'user:manage:whispers'];
+    const scopes = ['chat:read', 'chat:edit', 'user:manage:whispers', 'moderator:manage:banned_users', 'moderator:read:followers'];
     const redirectUri = 'http://localhost/oauth/callback';
     const authUrl =
       `https://id.twitch.tv/oauth2/authorize` +

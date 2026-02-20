@@ -1,12 +1,13 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTwitchChat, nextId } from './hooks/useTwitchChat';
 import { useLiveStatus } from './hooks/useLiveStatus';
-import { ChatMessages } from './components/ChatMessages';
+import { useFollowAlerts } from './hooks/useFollowAlerts';
+import { ChatMessages, ModAction } from './components/ChatMessages';
 import { ChannelBar } from './components/ChannelBar';
 import { SettingsPanel } from './components/SettingsPanel';
 import { ChatStats } from './components/ChatStats';
 import { AutoReplyRule } from './services/autoReply';
-import { getUserId, getOwnUserId, sendWhisper } from './services/twitchApi';
+import { getUserId, getOwnUserId, sendWhisper, timeoutUser, banUser } from './services/twitchApi';
 
 const CHANNELS_KEY = 'twitch-overlay-channels';
 const OPACITY_KEY = 'twitch-overlay-opacity';
@@ -16,6 +17,14 @@ const IDLE_TIMEOUT_KEY = 'twitch-overlay-idle-timeout';
 const KEYWORDS_KEY = 'twitch-overlay-keywords';
 const RETENTION_KEY = 'twitch-overlay-retention';
 const AUTO_REPLY_KEY = 'twitch-overlay-auto-reply';
+const CHANNEL_COLORS_KEY = 'twitch-overlay-channel-colors';
+const MOD_ACTIONS_KEY = 'twitch-overlay-mod-actions';
+const FOLLOW_ALERTS_KEY = 'twitch-overlay-follow-alerts';
+
+const CHANNEL_PALETTE = [
+  '#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#c77dff',
+  '#f72585', '#4cc9f0', '#fb5607', '#06d6a0', '#ffb347',
+];
 
 function loadFromStorage<T>(key: string, fallback: T): T {
   try {
@@ -40,6 +49,9 @@ export default function App() {
   const [isIdle, setIsIdle] = useState(false);
   const [retentionMinutes, setRetentionMinutes] = useState(() => loadFromStorage(RETENTION_KEY, 60));
   const [autoReplyRules, setAutoReplyRules] = useState<AutoReplyRule[]>(() => loadFromStorage(AUTO_REPLY_KEY, []));
+  const [channelColors, setChannelColors] = useState<Record<string, string>>(() => loadFromStorage(CHANNEL_COLORS_KEY, {}));
+  const [modActionsEnabled, setModActionsEnabled] = useState(() => loadFromStorage(MOD_ACTIONS_KEY, false));
+  const [followAlertsEnabled, setFollowAlertsEnabled] = useState(() => loadFromStorage(FOLLOW_ALERTS_KEY, false));
 
   // Credentials (loaded from Electron config)
   const [oauthToken, setOauthToken] = useState('');
@@ -62,6 +74,15 @@ export default function App() {
     toastTimeoutRef.current = setTimeout(() => setToast(null), 3000);
   }, []);
 
+  // Auto-assign palette colors for channels that don't have one yet
+  const effectiveChannelColors = useMemo(() => {
+    const result: Record<string, string> = {};
+    channels.forEach((ch, i) => {
+      result[ch] = channelColors[ch] || CHANNEL_PALETTE[i % CHANNEL_PALETTE.length];
+    });
+    return result;
+  }, [channels.join(','), channelColors]);
+
   const { messages, connected, clearMessages, pushMessage, whisper } = useTwitchChat(
     channels,
     retentionMinutes,
@@ -83,6 +104,19 @@ export default function App() {
     });
   });
 
+  // Follow alerts
+  useFollowAlerts(channels, clientId, oauthToken, followAlertsEnabled, (channel, username) => {
+    pushMessage({
+      id: nextId(),
+      type: 'follow',
+      channel,
+      username,
+      color: '#c77dff',
+      message: `${username} followed!`,
+      timestamp: new Date(),
+    });
+  });
+
   // Persist settings to localStorage
   useEffect(() => { localStorage.setItem(CHANNELS_KEY, JSON.stringify(channels)); }, [channels]);
   useEffect(() => { localStorage.setItem(OPACITY_KEY, JSON.stringify(opacity)); }, [opacity]);
@@ -92,6 +126,9 @@ export default function App() {
   useEffect(() => { localStorage.setItem(KEYWORDS_KEY, JSON.stringify(highlightKeywords)); }, [highlightKeywords]);
   useEffect(() => { localStorage.setItem(RETENTION_KEY, JSON.stringify(retentionMinutes)); }, [retentionMinutes]);
   useEffect(() => { localStorage.setItem(AUTO_REPLY_KEY, JSON.stringify(autoReplyRules)); }, [autoReplyRules]);
+  useEffect(() => { localStorage.setItem(CHANNEL_COLORS_KEY, JSON.stringify(channelColors)); }, [channelColors]);
+  useEffect(() => { localStorage.setItem(MOD_ACTIONS_KEY, JSON.stringify(modActionsEnabled)); }, [modActionsEnabled]);
+  useEffect(() => { localStorage.setItem(FOLLOW_ALERTS_KEY, JSON.stringify(followAlertsEnabled)); }, [followAlertsEnabled]);
 
   // Track last message time for auto-hide
   useEffect(() => {
@@ -149,6 +186,10 @@ export default function App() {
     }
   }
 
+  function handleChannelColorChange(channel: string, color: string) {
+    setChannelColors((prev) => ({ ...prev, [channel]: color }));
+  }
+
   function handleHotkeyChange(newHotkey: string) {
     window.electronAPI?.setHotkey(newHotkey);
     setHotkey(newHotkey);
@@ -188,8 +229,40 @@ export default function App() {
     setConfirmInvite({ username, channel });
   }
 
+  async function handleModAction(username: string, channel: string, action: ModAction) {
+    if (!oauthToken || !clientId) {
+      showToast('Authorize with Twitch first to use mod actions');
+      return;
+    }
+    showToast(`${action.type === 'ban' ? 'Banning' : 'Timing out'} ${username}...`);
+    try {
+      const [broadcasterId, moderatorId, targetId] = await Promise.all([
+        getUserId(channel, clientId, oauthToken),
+        getOwnUserId(clientId, oauthToken),
+        getUserId(username, clientId, oauthToken),
+      ]);
+      if (!broadcasterId || !moderatorId || !targetId) {
+        showToast('Failed to resolve user IDs — check credentials');
+        return;
+      }
+      let success: boolean;
+      if (action.type === 'timeout') {
+        success = await timeoutUser(broadcasterId, moderatorId, targetId, action.duration, clientId, oauthToken);
+        if (success) {
+          const label = action.duration < 120 ? `${action.duration}s` : action.duration < 7200 ? `${action.duration / 60}m` : `${action.duration / 3600}h`;
+          showToast(`Timed out ${username} for ${label}`);
+        }
+      } else {
+        success = await banUser(broadcasterId, moderatorId, targetId, clientId, oauthToken);
+        if (success) showToast(`Banned ${username}`);
+      }
+      if (!success) showToast(`Failed — you may not be a mod in #${channel}`);
+    } catch {
+      showToast('Mod action failed');
+    }
+  }
+
   async function sendDiscordInvite(username: string, _channel: string) {
-    // Resolve the invite link (static or bot-generated)
     let invite: string | null = null;
 
     if (discordInviteMode === 'bot' && discordBotToken && discordChannelId) {
@@ -207,10 +280,8 @@ export default function App() {
     }
 
     if (oauthToken && clientId) {
-      // Use Helix API to whisper
       showToast(`Sending whisper to ${username}...`);
       try {
-        // Resolve both user IDs in parallel
         const [fromId, toId] = await Promise.all([
           getOwnUserId(clientId, oauthToken),
           getUserId(username, clientId, oauthToken),
@@ -265,7 +336,6 @@ export default function App() {
         });
       }
     } else {
-      // No auth, just copy to clipboard
       await navigator.clipboard.writeText(invite);
       pushMessage({
         id: nextId(),
@@ -332,6 +402,9 @@ export default function App() {
           discordInviteMode={discordInviteMode}
           autoReplyRules={autoReplyRules}
           channels={channels}
+          channelColors={effectiveChannelColors}
+          modActionsEnabled={modActionsEnabled}
+          followAlertsEnabled={followAlertsEnabled}
           onOpacityChange={setOpacity}
           onFontSizeChange={setFontSize}
           onTimestampsChange={setShowTimestamps}
@@ -346,6 +419,9 @@ export default function App() {
           onDiscordChannelIdChange={handleDiscordChannelIdChange}
           onDiscordInviteModeChange={handleDiscordInviteModeChange}
           onAutoReplyRulesChange={setAutoReplyRules}
+          onChannelColorChange={handleChannelColorChange}
+          onModActionsEnabledChange={setModActionsEnabled}
+          onFollowAlertsEnabledChange={setFollowAlertsEnabled}
         />
       )}
 
@@ -353,6 +429,7 @@ export default function App() {
         <ChannelBar
           channels={channels}
           filterChannel={filterChannel}
+          channelColors={effectiveChannelColors}
           onAdd={handleAddChannel}
           onRemove={handleRemoveChannel}
           onFilter={setFilterChannel}
@@ -368,7 +445,10 @@ export default function App() {
         showTimestamps={showTimestamps}
         highlightKeywords={highlightKeywords}
         isInteractive={isInteractive}
+        channelColors={effectiveChannelColors}
+        modActionsEnabled={modActionsEnabled}
         onUsernameClick={handleUsernameClick}
+        onModAction={handleModAction}
       />
 
       <ChatStats messages={messages} />

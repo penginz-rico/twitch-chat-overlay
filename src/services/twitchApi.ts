@@ -88,6 +88,109 @@ export interface StreamInfo {
   viewerCount: number;
 }
 
+// Timeout a user (duration in seconds)
+export async function timeoutUser(
+  broadcasterId: string,
+  moderatorId: string,
+  userId: string,
+  duration: number,
+  clientId: string,
+  oauthToken: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `https://api.twitch.tv/helix/moderation/bans?broadcaster_id=${broadcasterId}&moderator_id=${moderatorId}`,
+      {
+        method: 'POST',
+        headers: { ...authHeaders(clientId, oauthToken), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: { user_id: userId, duration } }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Permanently ban a user
+export async function banUser(
+  broadcasterId: string,
+  moderatorId: string,
+  userId: string,
+  clientId: string,
+  oauthToken: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `https://api.twitch.tv/helix/moderation/bans?broadcaster_id=${broadcasterId}&moderator_id=${moderatorId}`,
+      {
+        method: 'POST',
+        headers: { ...authHeaders(clientId, oauthToken), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: { user_id: userId } }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export interface FollowerInfo {
+  userId: string;
+  userLogin: string;
+  userDisplayName: string;
+  followedAt: string;
+}
+
+// Get the most recent follower's followed_at date (used to initialize baseline)
+export async function getLatestFollowerDate(
+  broadcasterId: string,
+  moderatorId: string,
+  clientId: string,
+  oauthToken: string
+): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://api.twitch.tv/helix/channels/followers?broadcaster_id=${broadcasterId}&moderator_id=${moderatorId}&first=1`,
+      { headers: authHeaders(clientId, oauthToken) }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.data?.[0]?.followed_at || null;
+  } catch {
+    return null;
+  }
+}
+
+// Fetch followers newer than sinceDate (ISO string), most recent first
+export async function getNewFollowers(
+  broadcasterId: string,
+  moderatorId: string,
+  sinceDate: string,
+  clientId: string,
+  oauthToken: string
+): Promise<FollowerInfo[]> {
+  try {
+    const res = await fetch(
+      `https://api.twitch.tv/helix/channels/followers?broadcaster_id=${broadcasterId}&moderator_id=${moderatorId}&first=20`,
+      { headers: authHeaders(clientId, oauthToken) }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const since = new Date(sinceDate).getTime();
+    return ((data.data || []) as any[])
+      .filter((f) => new Date(f.followed_at).getTime() > since)
+      .map((f) => ({
+        userId: f.user_id,
+        userLogin: f.user_login,
+        userDisplayName: f.user_name,
+        followedAt: f.followed_at,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export async function checkLiveStatus(
   channels: string[],
   clientId: string,
