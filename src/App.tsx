@@ -85,7 +85,7 @@ export default function App() {
     return result;
   }, [channels.join(','), channelColors]);
 
-  const { messages, connected, clearMessages, pushMessage, whisper } = useTwitchChat(
+  const { messages, connected, modChannels, clearMessages, pushMessage, whisper } = useTwitchChat(
     channels,
     retentionMinutes,
     oauthToken || undefined,
@@ -453,6 +453,7 @@ export default function App() {
         channelColors={effectiveChannelColors}
         modActionsEnabled={modActionsEnabled}
         modBtnColor={modBtnColor}
+        modChannels={modChannels}
         onUsernameClick={handleUsernameClick}
         onModAction={handleModAction}
       />

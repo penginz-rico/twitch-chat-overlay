@@ -80,6 +80,7 @@ export function useTwitchChat(
 ) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadPersistedMessages(retentionMinutes));
   const [connected, setConnected] = useState(false);
+  const [modChannels, setModChannels] = useState<string[]>([]);
   const clientRef = useRef<tmi.Client | null>(null);
   const botUsernameRef = useRef<string>('');
 
@@ -135,6 +136,8 @@ export function useTwitchChat(
   }, [messages]);
 
   useEffect(() => {
+    setModChannels([]);
+
     if (channels.length === 0) {
       if (clientRef.current) {
         clientRef.current.disconnect();
@@ -298,6 +301,17 @@ export function useTwitchChat(
     });
     client.on('disconnected', () => setConnected(false));
 
+    // Track which channels we are a mod/broadcaster in.
+    // userstate fires per channel on authenticated join/send and includes our badges.
+    // Cast through any because tmi.js typings don't expose this event.
+    (client as any).on('userstate', (_channel: string, state: any) => {
+      const channel = _channel.replace('#', '');
+      const badges = state.badges as Record<string, string> | undefined;
+      if (badges?.moderator === '1' || badges?.broadcaster === '1') {
+        setModChannels((prev) => prev.includes(channel) ? prev : [...prev, channel]);
+      }
+    });
+
     client.connect().catch(console.error);
 
     return () => {
@@ -307,5 +321,5 @@ export function useTwitchChat(
     };
   }, [channels.join(','), pushMessage, oauthToken, autoReplyRules]);
 
-  return { messages, connected, clearMessages, pushMessage, sendMessage, whisper };
+  return { messages, connected, modChannels, clearMessages, pushMessage, sendMessage, whisper };
 }

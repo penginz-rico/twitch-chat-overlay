@@ -16,6 +16,7 @@ interface Props {
   channelColors?: Record<string, string>;
   modActionsEnabled?: boolean;
   modBtnColor?: string;
+  modChannels?: string[];
   onUsernameClick?: (username: string, channel: string) => void;
   onModAction?: (username: string, channel: string, action: ModAction) => void;
 }
@@ -73,6 +74,7 @@ export function ChatMessages({
   channelColors,
   modActionsEnabled,
   modBtnColor = '#00e676',
+  modChannels,
   onUsernameClick,
   onModAction,
 }: Props) {
@@ -207,7 +209,8 @@ export function ChatMessages({
           msg.isRedemption ? 'chat-msg-redemption' : '',
         ].filter(Boolean).join(' ');
 
-        const showModBtn = isInteractive && modActionsEnabled;
+        const isModInChannel = msg.channel.split('/').some((ch) => modChannels?.includes(ch));
+        const showModBtn = isInteractive && modActionsEnabled && isModInChannel;
         const modOpen = modMenuId === msg.id;
 
         return (
