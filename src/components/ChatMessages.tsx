@@ -15,6 +15,7 @@ interface Props {
   isInteractive: boolean;
   channelColors?: Record<string, string>;
   modActionsEnabled?: boolean;
+  modBtnColor?: string;
   onUsernameClick?: (username: string, channel: string) => void;
   onModAction?: (username: string, channel: string, action: ModAction) => void;
 }
@@ -71,6 +72,7 @@ export function ChatMessages({
   isInteractive,
   channelColors,
   modActionsEnabled,
+  modBtnColor = '#00e676',
   onUsernameClick,
   onModAction,
 }: Props) {
@@ -261,6 +263,7 @@ export function ChatMessages({
                   <button
                     className="mod-btn"
                     title="Mod actions"
+                    style={{ filter: `drop-shadow(0 0 4px ${modBtnColor})` }}
                     onClick={(e) => {
                       e.stopPropagation();
                       setModMenuId(msg.id);

@@ -19,6 +19,7 @@ interface Props {
   channels: string[];
   channelColors: Record<string, string>;
   modActionsEnabled: boolean;
+  modBtnColor: string;
   followAlertsEnabled: boolean;
   onOpacityChange: (value: number) => void;
   onFontSizeChange: (value: number) => void;
@@ -36,6 +37,7 @@ interface Props {
   onAutoReplyRulesChange: (rules: AutoReplyRule[]) => void;
   onChannelColorChange: (channel: string, color: string) => void;
   onModActionsEnabledChange: (enabled: boolean) => void;
+  onModBtnColorChange: (color: string) => void;
   onFollowAlertsEnabledChange: (enabled: boolean) => void;
 }
 
@@ -43,13 +45,13 @@ export function SettingsPanel({
   opacity, fontSize, showTimestamps, idleTimeout, highlightKeywords, hotkey,
   retentionMinutes, oauthToken, clientId, discordInvite,
   discordBotToken, discordChannelId, discordInviteMode,
-  autoReplyRules, channels, channelColors, modActionsEnabled, followAlertsEnabled,
+  autoReplyRules, channels, channelColors, modActionsEnabled, modBtnColor, followAlertsEnabled,
   onOpacityChange, onFontSizeChange, onTimestampsChange, onIdleTimeoutChange,
   onHighlightKeywordsChange, onHotkeyChange, onRetentionChange,
   onOauthTokenChange, onClientIdChange, onDiscordInviteChange,
   onDiscordBotTokenChange, onDiscordChannelIdChange, onDiscordInviteModeChange,
   onAutoReplyRulesChange, onChannelColorChange, onModActionsEnabledChange,
-  onFollowAlertsEnabledChange,
+  onModBtnColorChange, onFollowAlertsEnabledChange,
 }: Props) {
   const [keywordsInput, setKeywordsInput] = useState(highlightKeywords.join(', '));
   const [capturingHotkey, setCapturingHotkey] = useState(false);
@@ -291,6 +293,19 @@ export function SettingsPanel({
             {modActionsEnabled && !oauthToken && (
               <div className="setting-note">
                 Authorize with Twitch in Credentials to use mod actions. Re-authorize if you already have a token — new scopes are required.
+              </div>
+            )}
+            {modActionsEnabled && (
+              <div className="channel-color-row" style={{ marginTop: '4px' }}>
+                <label style={{ fontSize: '11px', color: '#aaa', width: '65px', flexShrink: 0 }}>Button Color</label>
+                <input
+                  type="color"
+                  className="channel-color-picker"
+                  value={modBtnColor}
+                  onChange={(e) => onModBtnColorChange(e.target.value)}
+                  title="Mod button glow color"
+                />
+                <span style={{ fontSize: '10px', color: modBtnColor, marginLeft: '4px' }}>🛡 preview</span>
               </div>
             )}
             {modActionsEnabled && oauthToken && (

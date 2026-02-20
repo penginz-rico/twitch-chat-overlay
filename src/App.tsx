@@ -19,6 +19,7 @@ const RETENTION_KEY = 'twitch-overlay-retention';
 const AUTO_REPLY_KEY = 'twitch-overlay-auto-reply';
 const CHANNEL_COLORS_KEY = 'twitch-overlay-channel-colors';
 const MOD_ACTIONS_KEY = 'twitch-overlay-mod-actions';
+const MOD_BTN_COLOR_KEY = 'twitch-overlay-mod-btn-color';
 const FOLLOW_ALERTS_KEY = 'twitch-overlay-follow-alerts';
 
 const CHANNEL_PALETTE = [
@@ -51,6 +52,7 @@ export default function App() {
   const [autoReplyRules, setAutoReplyRules] = useState<AutoReplyRule[]>(() => loadFromStorage(AUTO_REPLY_KEY, []));
   const [channelColors, setChannelColors] = useState<Record<string, string>>(() => loadFromStorage(CHANNEL_COLORS_KEY, {}));
   const [modActionsEnabled, setModActionsEnabled] = useState(() => loadFromStorage(MOD_ACTIONS_KEY, false));
+  const [modBtnColor, setModBtnColor] = useState<string>(() => loadFromStorage(MOD_BTN_COLOR_KEY, '#00e676'));
   const [followAlertsEnabled, setFollowAlertsEnabled] = useState(() => loadFromStorage(FOLLOW_ALERTS_KEY, false));
 
   // Credentials (loaded from Electron config)
@@ -128,6 +130,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem(AUTO_REPLY_KEY, JSON.stringify(autoReplyRules)); }, [autoReplyRules]);
   useEffect(() => { localStorage.setItem(CHANNEL_COLORS_KEY, JSON.stringify(channelColors)); }, [channelColors]);
   useEffect(() => { localStorage.setItem(MOD_ACTIONS_KEY, JSON.stringify(modActionsEnabled)); }, [modActionsEnabled]);
+  useEffect(() => { localStorage.setItem(MOD_BTN_COLOR_KEY, JSON.stringify(modBtnColor)); }, [modBtnColor]);
   useEffect(() => { localStorage.setItem(FOLLOW_ALERTS_KEY, JSON.stringify(followAlertsEnabled)); }, [followAlertsEnabled]);
 
   // Track last message time for auto-hide
@@ -404,6 +407,7 @@ export default function App() {
           channels={channels}
           channelColors={effectiveChannelColors}
           modActionsEnabled={modActionsEnabled}
+          modBtnColor={modBtnColor}
           followAlertsEnabled={followAlertsEnabled}
           onOpacityChange={setOpacity}
           onFontSizeChange={setFontSize}
@@ -421,6 +425,7 @@ export default function App() {
           onAutoReplyRulesChange={setAutoReplyRules}
           onChannelColorChange={handleChannelColorChange}
           onModActionsEnabledChange={setModActionsEnabled}
+          onModBtnColorChange={setModBtnColor}
           onFollowAlertsEnabledChange={setFollowAlertsEnabled}
         />
       )}
@@ -447,6 +452,7 @@ export default function App() {
         isInteractive={isInteractive}
         channelColors={effectiveChannelColors}
         modActionsEnabled={modActionsEnabled}
+        modBtnColor={modBtnColor}
         onUsernameClick={handleUsernameClick}
         onModAction={handleModAction}
       />
