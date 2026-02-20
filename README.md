@@ -82,7 +82,7 @@ Some features (auto-reply, live alerts, whispers) require Twitch API credentials
 5. Log in with your Twitch account and approve the permissions
 6. The window closes automatically and you'll see "Authorized"
 
-The app requests these scopes: `chat:read`, `chat:edit`, `user:manage:whispers`
+The app requests these scopes: `chat:read`, `chat:edit`, `user:manage:whispers`, `moderator:manage:banned_users`, `moderator:read:followers`
 
 ### Discord Invite
 
@@ -151,7 +151,7 @@ powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 | Channel ID | String | Discord channel ID for invite generation (bot mode) |
 | Auto-Reply | Per-channel rules | Keyword-triggered auto-replies with `{username}` placeholder. Click ▶ on a rule to preview the reply. |
 | Channel Colors | Color picker | Auto-assigned color per channel for badges and tabs; override with the color picker in Settings |
-| Mod Actions | On/Off | Show a 🛡 button on each message in interactive mode. Timeout (60s/10m/1h) or ban the user. Requires re-authorization. |
+| Mod Actions | On/Off | Show a 🛡 button on messages in channels where you are a mod or broadcaster. Timeout (60s/10m/1h) or ban the user. Requires re-authorization. |
 | Follow Alerts | On/Off | Show a 💜 alert when someone follows. Polls every 60s. Requires re-authorization. |
 
 ## Versioning

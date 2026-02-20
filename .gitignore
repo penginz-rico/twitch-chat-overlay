@@ -2,3 +2,7 @@ node_modules
 dist
 dist-electron
 release
+build.cmd
+*.env
+.env.*
+overlay-config.json
