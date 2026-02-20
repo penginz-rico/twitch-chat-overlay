@@ -825,24 +825,19 @@ body {
 
 /* ── Mod action button & menu ─────────────────────────────────────────── */
 .chat-msg-action-area {
-  display: none;
+  display: inline-flex;
   align-items: center;
-  margin-left: auto;
   flex-shrink: 0;
-}
-
-.chat-msg:hover .chat-msg-action-area,
-.chat-msg-action-area.open {
-  display: flex;
+  margin-left: 4px;
 }
 
 .mod-btn {
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11px;
   padding: 0 2px;
-  opacity: 0.5;
+  opacity: 0.3;
   line-height: 1;
 }
 
