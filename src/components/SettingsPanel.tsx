@@ -305,7 +305,12 @@ export function SettingsPanel({
                   onChange={(e) => onModBtnColorChange(e.target.value)}
                   title="Mod button glow color"
                 />
-                <span style={{ fontSize: '10px', color: modBtnColor, marginLeft: '4px' }}>🛡 preview</span>
+                <span style={{ fontSize: '10px', color: '#aaa', marginLeft: '4px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <svg width="10" height="12" viewBox="0 0 24 24" fill={modBtnColor} xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
+                  </svg>
+                  preview
+                </span>
               </div>
             )}
             {modActionsEnabled && oauthToken && (
